@@ -1,0 +1,22 @@
+[build]
+  command = ""
+  publish = "."
+
+# 明确指定 Functions 目录（确保构建正确拾取）
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# 将 /api/deepseek 路径映射到 Netlify Functions
+[[redirects]]
+  from = "/api/deepseek"
+  to = "/.netlify/functions/deepseek-proxy"
+  status = 200
+
+# 允许跨域预检和POST
+[[headers]]
+  for = "/.netlify/functions/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Access-Control-Allow-Headers = "Content-Type, Authorization"
+    Access-Control-Allow-Methods = "GET, POST, OPTIONS"

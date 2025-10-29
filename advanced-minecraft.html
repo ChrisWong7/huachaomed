@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>高级我的世界</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/PointerLockControls.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            color: white;
+        }
+        canvas {
+            display: block;
+        }
+        #ui-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            margin: -10px 0 0 -10px;
+            font-size: 20px;
+            text-align: center;
+            user-select: none;
+        }
+        #inventory {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: auto;
+        }
+        .inventory-slot {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            margin: 5px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 2px solid #555;
+            border-radius: 5px;
+            text-align: center;
+            line-height: 50px;
+            cursor: pointer;
+        }
+        .inventory-slot.selected {
+            border-color: #fff;
+            background-color: rgba(255, 255, 255, 0.4);
+        }
+        #health-bar {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            width: 200px;
+            height: 20px;
+            background-color: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        #health {
+            width: 100%;
+            height: 100%;
+            background-color: #f00;
+        }
+        #loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+        #loading-bar {
+            width: 300px;
+            height: 20px;
+            background-color: #333;
+            border-radius: 10px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        #loading-progress {
+            width: 0%;
+            height: 100%;
+            background-color: #4CAF50;
+            transition: width 0.3s;
+        }
+        #menu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+            z-index: 100;
+            pointer-events: auto;
+        }
+        .menu-button {
+            display: block;
+            width: 200px;
+            padding: 10px;
+            margin: 10px auto;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .menu-button:hover {
+            background-color: #45a049;
+        }
+        #debug-info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            display: none;
+        }
+        .item-pickup {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            text-align: center;
+            line-height: 30px;
+            font-size: 14px;
+            pointer-events: none;
+            transition: transform 0.3s;
+        }
+        .hotbar {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 5px;
+            border-radius: 5px;
+        }
+        .hotbar-slot {
+            width: 40px;
+            height: 40px;
+            margin: 0 5px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 2px solid #555;
+            border-radius: 5px;
+            text-align: center;
+            line-height: 40px;
+            font-size: 12px;
+        }
+        .hotbar-slot.selected {
+            border-color: #fff;
+            background-color: rgba(255, 255, 255, 0.4);
+        }
+        .item-count {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            font-size: 10px;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui-container">
+        <div id="info">
+            <div>WASD: 移动</div>
+            <div>空格: 跳跃</div>
+            <div>F: 飞行模式切换</div>
+            <div>SHIFT: 飞行下降</div>
+            <div>鼠标: 视角控制</div>
+            <div>左键: 放置方块/收集物品</div>
+            <div>右键: 破坏方块/攻击动物</div>
+            <div>E: 物品栏</div>
+            <div>1-9: 快速选择物品</div>
+            <div>ESC: 菜单</div>
+        </div>
+        <div id="crosshair">+</div>
+        <div id="inventory"></div>
+        <div id="hotbar" class="hotbar"></div>
+        <div id="health-bar"><div id="health"></div></div>
+        <div id="debug-info"></div>
+    </div>
+    
+    <div id="loading-screen">
+        <h1>高级我的世界</h1>
+        <p>加载中...</p>
+        <div id="loading-bar">
+            <div id="loading-progress"></div>
+        </div>
+    </div>
+    
+    <div id="menu">
+        <h1>高级我的世界</h1>
+        <button id="start-button" class="menu-button">开始游戏</button>
+        <button id="options-button" class="menu-button">选项</button>
+        <button id="help-button" class="menu-button">帮助</button>
+    </div>
+
+    <script>
+        // 模拟加载进度
+        let progress = 0;
+        const loadingInterval = setInterval(() => {
+            progress += Math.random() * 10;
+            if (progress >= 100) {
+                progress = 100;
+                clearInterval(loadingInterval);
+                
+                // 隐藏加载界面，显示菜单
+                setTimeout(() => {
+                    document.getElementById('loading-screen').style.display = 'none';
+                    document.getElementById('menu').style.display = 'block';
+                    initGame(); // 初始化游戏但不开始
+                }, 500);
+            }
+            document.getElementById('loading-progress').style.width = progress + '%';
+        }, 200);
+        
+        // 游戏变量
+        let scene, camera, renderer, controls;
+        let blocks = {}, villagers = [], animals = [];
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let velocity = new THREE.Vector3();
+        let direction = new THREE.Vector3();
+        let mouse = new THREE.Vector2();
+        let raycaster = new THREE.Raycaster();
+        let canJump = true;
+        let prevTime = performance.now();
+        let selectedBlockType = 'grass';
+        let gameStarted = false;
+        let worldSize = 20; // 世界大小
+        let blockSize = 1; // 方块大小
+        let playerHeight = 1.8; // 玩家高度
+        let debugMode = false;
+        let gameInitialized = false;
+        let firstUpdate = true; // 用于初始化玩家位置
+        let inventoryOpen = false; // 物品栏状态
+        let droppedItems = []; // 掉落物品
+        let inventory = {}; // 玩家物品栏
+        let selectedHotbarSlot = 0; // 当前选中的快捷栏槽位
+        let controlsLocked = false; // 控制是否锁定
+        let isFlying = false; // 飞行模式
+        let lastFocusTime = 0; // 上次获得焦点的时间
+        let keyStates = {}; // 按键状态
+        let fps = 0; // 帧率
+        let frameCount = 0; // 帧数计数
+        let lastFpsUpdateTime = 0; // 上次更新帧率的时间
+
+        // 方块纹理和颜色
+        const blockColors = {
+            'grass': 0x3bab17,
+            'dirt': 0x8b4513,
+            'stone': 0x808080,
+            'wood': 0x966f33,
+            'leaves': 0x2d8e39,
+            'sand': 0xc2b280,
+            'water': 0x1ca3ec,
+            'glass': 0xd6f3ff,
+            'brick': 0xb22222,
+            'gold': 0xffd700
+        };
+
+        // 掉落物品类型和颜色
+        const dropItemColors = {
+            'pork': 0xffb6c1,
+            'beef': 0xff6347,
+            'mutton': 0xffa07a
+        };
+
+        // 简化的柏林噪声函数
+        function noise(x, z) {
+            const X = Math.floor(x) & 255;
+            const Z = Math.floor(z) & 255;
+            const p = new Array(512);
+            
+            for (let i = 0; i < 256; i++) {
+                p[i] = p[i + 256] = Math.floor(Math.random() * 256);
+            }
+            
+            const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+            const lerp = (t, a, b) => a + t * (b - a);
+            
+            const grad = (hash, x, z) => {
+                const h = hash & 15;
+                const u = h < 8 ? x : z;
+                const v = h < 4 ? z : h === 12 || h === 14 ? x : 0;
+                return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+            };
+            
+            const xf = x - Math.floor(x);
+            const zf = z - Math.floor(z);
+            
+            const u = fade(xf);
+            const v = fade(zf);
+            
+            const n00 = grad(p[X + p[Z]], xf, zf);
+            const n01 = grad(p[X + p[Z + 1]], xf, zf - 1);
+            const n10 = grad(p[X + 1 + p[Z]], xf - 1, zf);
+            const n11 = grad(p[X + 1 + p[Z + 1]], xf - 1, zf - 1);
+            
+            return lerp(v, lerp(u, n00, n10), lerp(u, n01, n11)) * 0.5 + 0.5;
+        }
+
+        // 创建方块
+        function createBlock(x, y, z, type = 'grass') {
+            const geometry = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
+            const material = new THREE.MeshLambertMaterial({ color: blockColors[type] });
+            const block = new THREE.Mesh(geometry, material);
+            block.position.set(x, y, z);
+            block.userData = { type: type };
+            scene.add(block);
+            
+            const key = `${x},${y},${z}`;
+            blocks[key] = block;
+            return block;
+        }
+
+        // 移除方块
+        function removeBlock(x, y, z) {
+            const key = `${x},${y},${z}`;
+            if (blocks[key]) {
+                scene.remove(blocks[key]);
+                delete blocks[key];
+            }
+        }
+
+        // 检查位置是否有方块
+        function hasBlock(x, y, z) {
+            const key = `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+            return blocks[key] !== undefined;
+        }
+
+        // 生成地形
+        function generateTerrain() {
+            for (let x = -worldSize; x < worldSize; x++) {
+                for (let z = -worldSize; z < worldSize; z++) {
+                    const height = Math.floor(noise(x * 0.1, z * 0.1) * 5) + 5;
+                    
+                    // 基岩层
+                    createBlock(x, 0, z, 'stone');
+                    
+                    // 土层
+                    for (let y = 1; y < height; y++) {
+                        createBlock(x, y, z, 'dirt');
+                    }
+                    
+                    // 表层
+                    if (height > 3) {
+                        createBlock(x, height, z, 'grass');
+                        
+                        // 随机生成树
+                        if (Math.random() < 0.02) {
+                            createTree(x, height + 1, z);
+                        }
+                    } else {
+                        createBlock(x, height, z, 'sand');
+                    }
+                }
+            }
+        }
+
+        // 创建树
+        function createTree(x, y, z) {
+            // 树干
+            for (let i = 0; i < 4; i++) {
+                createBlock(x, y + i, z, 'wood');
+            }
+            
+            // 树叶
+            for (let dx = -2; dx <= 2; dx++) {
+                for (let dz = -2; dz <= 2; dz++) {
+                    for (let dy = 3; dy <= 5; dy++) {
+                        if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy - 4) < 4) {
+                            createBlock(x + dx, y + dy, z + dz, 'leaves');
+                        }
+                    }
+                }
+            }
+        }
+
+        // 创建村民
+        function createVillager(x, y, z) {
+            // 创建村民身体
+            const bodyGeometry = new THREE.CylinderGeometry(0.3, 0.3, 1.2, 8);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            
+            // 创建村民头部
+            const headGeometry = new THREE.SphereGeometry(0.4, 16, 16);
+            const headMaterial = new THREE.MeshLambertMaterial({ color: 0xE0AC69 });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 0.8;
+            
+            // 创建眼睛
+            const eyeGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+            const eyeMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(0.15, 0.85, 0.3);
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(-0.15, 0.85, 0.3);
+            
+            // 创建手臂
+            const armGeometry = new THREE.BoxGeometry(0.2, 0.8, 0.2);
+            const armMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(0.4, 0.2, 0);
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(-0.4, 0.2, 0);
+            
+            // 创建腿部
+            const legGeometry = new THREE.BoxGeometry(0.25, 0.8, 0.25);
+            const legMaterial = new THREE.MeshLambertMaterial({ color: 0x4B0082 });
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(0.2, -0.8, 0);
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(-0.2, -0.8, 0);
+            
+            // 组合村民
+            const villager = new THREE.Group();
+            villager.add(body);
+            villager.add(head);
+            villager.add(leftEye);
+            villager.add(rightEye);
+            villager.add(leftArm);
+            villager.add(rightArm);
+            villager.add(leftLeg);
+            villager.add(rightLeg);
+            
+            villager.position.set(x, y, z);
+            villager.userData = { 
+                type: 'villager',
+                moveDirection: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(),
+                moveTimer: 0,
+                homePosition: new THREE.Vector3(x, y, z), // 记住出生位置
+                maxWanderDistance: 10, // 最大游荡距离
+                pathfindingTimer: 0 // 寻路计时器
+            };
+            
+            scene.add(villager);
+            villagers.push(villager);
+            return villager;
+        }
+
+        // 创建动物
+        function createAnimal(x, y, z, type = 'cow') {
+            // 基本颜色
+            const colors = { cow: 0xFFFFFF, pig: 0xFFB6C1, sheep: 0xF5F5F5 };
+            
+            // 创建动物身体
+            const bodyGeometry = new THREE.BoxGeometry(1, 0.8, 1.5);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: colors[type] });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            
+            // 创建头部
+            const headGeometry = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+            const headMaterial = new THREE.MeshLambertMaterial({ color: colors[type] });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.z = 0.8;
+            head.position.y = 0.3;
+            
+            // 创建腿部
+            const legGeometry = new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8);
+            const legMaterial = new THREE.MeshLambertMaterial({ color: colors[type] });
+            
+            const frontLeftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            frontLeftLeg.position.set(0.4, -0.8, 0.5);
+            
+            const frontRightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            frontRightLeg.position.set(-0.4, -0.8, 0.5);
+            
+            const backLeftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            backLeftLeg.position.set(0.4, -0.8, -0.5);
+            
+            const backRightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            backRightLeg.position.set(-0.4, -0.8, -0.5);
+            
+            // 组合动物
+            const animal = new THREE.Group();
+            animal.add(body);
+            animal.add(head);
+            animal.add(frontLeftLeg);
+            animal.add(frontRightLeg);
+            animal.add(backLeftLeg);
+            animal.add(backRightLeg);
+            
+            // 添加特殊部件（根据动物类型）
+            if (type === 'cow') {
+                // 添加牛角
+                const hornGeometry = new THREE.ConeGeometry(0.1, 0.3, 8);
+                const hornMaterial = new THREE.MeshLambertMaterial({ color: 0xD2B48C });
+                
+                const leftHorn = new THREE.Mesh(hornGeometry, hornMaterial);
+                leftHorn.position.set(0.2, 0.6, 0.8);
+                leftHorn.rotation.x = -Math.PI / 4;
+                
+                const rightHorn = new THREE.Mesh(hornGeometry, hornMaterial);
+                rightHorn.position.set(-0.2, 0.6, 0.8);
+                rightHorn.rotation.x = -Math.PI / 4;
+                
+                animal.add(leftHorn);
+                animal.add(rightHorn);
+            } else if (type === 'pig') {
+                // 添加猪鼻子
+                const snoutGeometry = new THREE.BoxGeometry(0.3, 0.2, 0.2);
+                const snoutMaterial = new THREE.MeshLambertMaterial({ color: 0xFFC0CB });
+                const snout = new THREE.Mesh(snoutGeometry, snoutMaterial);
+                snout.position.set(0, 0.2, 1.1);
+                
+                animal.add(snout);
+            } else if (type === 'sheep') {
+                // 添加羊毛
+                const woolGeometry = new THREE.SphereGeometry(0.6, 8, 8);
+                const woolMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+                const wool = new THREE.Mesh(woolGeometry, woolMaterial);
+                wool.position.set(0, 0.3, 0);
+                wool.scale.y = 0.7;
+                
+                animal.add(wool);
+            }
+            
+            animal.position.set(x, y, z);
+            animal.userData = { 
+                type: type,
+                moveDirection: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(),
+                moveTimer: 0,
+                homePosition: new THREE.Vector3(x, y, z), // 记住出生位置
+                maxWanderDistance: 15, // 最大游荡距离
+                health: 2, // 生命值
+                pathfindingTimer: 0, // 寻路计时器
+                dropType: type === 'cow' ? 'beef' : type === 'pig' ? 'pork' : 'mutton' // 掉落物品类型
+            };
+            
+            scene.add(animal);
+            animals.push(animal);
+            return animal;
+        }
+
+        // 创建掉落物品
+        function createDroppedItem(x, y, z, type) {
+            const geometry = new THREE.SphereGeometry(0.2, 8, 8);
+            const material = new THREE.MeshLambertMaterial({ color: dropItemColors[type] });
+            const item = new THREE.Mesh(geometry, material);
+            item.position.set(x, y, z);
+            item.userData = { 
+                type: type,
+                pickupDelay: 0.5 // 拾取延迟
+            };
+            scene.add(item);
+            droppedItems.push(item);
+            return item;
+        }
+
+        // 生成村民
+        function spawnVillagers() {
+            for (let i = 0; i < 5; i++) {
+                const x = Math.floor(Math.random() * worldSize * 2) - worldSize;
+                const z = Math.floor(Math.random() * worldSize * 2) - worldSize;
+                const y = getGroundHeight(x, z);
+                createVillager(x, y, z);
+            }
+        }
+
+        // 生成动物
+        function spawnAnimals() {
+            const animalTypes = ['cow', 'pig', 'sheep'];
+            for (let i = 0; i < 10; i++) {
+                const type = animalTypes[Math.floor(Math.random() * animalTypes.length)];
+                const x = Math.floor(Math.random() * worldSize * 2) - worldSize;
+                const z = Math.floor(Math.random() * worldSize * 2) - worldSize;
+                const y = getGroundHeight(x, z);
+                createAnimal(x, y, z, type);
+            }
+        }
+
+        // 获取地面高度
+        function getGroundHeight(x, z) {
+            const floorX = Math.floor(x);
+            const floorZ = Math.floor(z);
+            
+            for (let y = 30; y >= 0; y--) {
+                const key = `${floorX},${y},${floorZ}`;
+                if (blocks[key]) {
+                    return y + 1;
+                }
+            }
+            return 6; // 默认返回更高的高度
+        }
+
+        // 检查移动路径是否有障碍物
+        function checkPathObstacle(startX, startZ, endX, endZ) {
+            // 详细的路径检查，检查起点和终点之间的多个点
+            const steps = 20; // 增加检查点数量以提高精度
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const x = startX + (endX - startX) * t;
+                const z = startZ + (endZ - startZ) * t;
+                
+                // 检查当前位置及周围位置（增加检查范围）
+                for (let dx = -0.8; dx <= 0.8; dx += 0.4) {
+                    for (let dz = -0.8; dz <= 0.8; dz += 0.4) {
+                        const checkX = x + dx;
+                        const checkZ = z + dz;
+                        
+                        // 检查是否有方块阻挡（增加检查高度范围）
+                        const groundHeight = getGroundHeight(checkX, checkZ);
+                        for (let y = groundHeight; y <= groundHeight + 3; y++) {
+                            if (hasBlock(checkX, y, checkZ)) {
+                                return true; // 有障碍物
+                            }
+                        }
+                    }
+                }
+                
+                // 检查前方位置是否有高度差
+                const currentHeight = getGroundHeight(x, z);
+                if (i < steps) {
+                    const nextX = startX + (endX - startX) * ((i + 1) / steps);
+                    const nextZ = startZ + (endZ - startZ) * ((i + 1) / steps);
+                    const nextHeight = getGroundHeight(nextX, nextZ);
+                    
+                    // 如果高度差太大，视为障碍物
+                    if (Math.abs(nextHeight - currentHeight) > 1) {
+                        return true;
+                    }
+                }
+            }
+            
+            return false; // 没有障碍物
+        }
+
+        // 寻找绕过障碍物的路径
+        function findPathAroundObstacle(entity, targetX, targetZ) {
+            // 尝试多个方向寻找可行路径
+            const angles = [Math.PI/4, -Math.PI/4, Math.PI/2, -Math.PI/2, 3*Math.PI/4, -3*Math.PI/4, Math.PI];
+            const distance = 2.0; // 增加绕路距离
+            
+            for (let i = 0; i < angles.length; i++) {
+                // 计算新的方向
+                const currentDirection = new THREE.Vector3(
+                    targetX - entity.position.x,
+                    0,
+                    targetZ - entity.position.z
+                ).normalize();
+                
+                // 旋转方向
+                const angle = angles[i];
+                const newDirection = new THREE.Vector3(
+                    currentDirection.x * Math.cos(angle) - currentDirection.z * Math.sin(angle),
+                    0,
+                    currentDirection.x * Math.sin(angle) + currentDirection.z * Math.cos(angle)
+                );
+                
+                // 计算新的目标位置
+                const newX = entity.position.x + newDirection.x * distance;
+                const newZ = entity.position.z + newDirection.z * distance;
+                
+                // 检查新路径是否可行
+                if (!checkPathObstacle(entity.position.x, entity.position.z, newX, newZ)) {
+                    return { x: newX, z: newZ };
+                }
+            }
+            
+            // 如果所有方向都不可行，返回原位置
+            return { x: entity.position.x, z: entity.position.z };
+        }
+
+        // 更新实体
+        function updateEntities(delta) {
+            // 更新村民
+            for (let i = 0; i < villagers.length; i++) {
+                const villager = villagers[i];
+                villager.userData.moveTimer += delta;
+                villager.userData.pathfindingTimer += delta;
+                
+                // 每3秒改变一次方向
+                if (villager.userData.moveTimer > 3) {
+                    villager.userData.moveTimer = 0;
+                    
+                    // 检查是否离家太远
+                    const distanceFromHome = villager.position.distanceTo(villager.userData.homePosition);
+                    
+                    if (distanceFromHome > villager.userData.maxWanderDistance) {
+                        // 如果太远，向家的方向移动
+                        const homeDirection = new THREE.Vector3().subVectors(
+                            villager.userData.homePosition, 
+                            villager.position
+                        ).normalize();
+                        
+                        villager.userData.moveDirection.copy(homeDirection);
+                    } else {
+                        // 随机方向
+                        villager.userData.moveDirection.set(
+                            Math.random() - 0.5,
+                            0,
+                            Math.random() - 0.5
+                        ).normalize();
+                    }
+                }
+                
+                // 移动村民
+                const moveSpeed = 0.5;
+                let newX = villager.position.x + villager.userData.moveDirection.x * moveSpeed * delta;
+                let newZ = villager.position.z + villager.userData.moveDirection.z * moveSpeed * delta;
+                
+                // 边界检查
+                if (Math.abs(newX) < worldSize - 1 && Math.abs(newZ) < worldSize - 1) {
+                    // 检查路径是否有障碍物
+                    if (checkPathObstacle(villager.position.x, villager.position.z, newX, newZ)) {
+                        // 如果有障碍物且寻路计时器超过阈值，寻找新路径
+                        if (villager.userData.pathfindingTimer > 1) {
+                            const newPath = findPathAroundObstacle(villager, newX, newZ);
+                            newX = newPath.x;
+                            newZ = newPath.z;
+                            
+                            // 更新移动方向
+                            villager.userData.moveDirection.set(
+                                newX - villager.position.x,
+                                0,
+                                newZ - villager.position.z
+                            ).normalize();
+                            
+                            villager.userData.pathfindingTimer = 0;
+                        }
+                    }
+                    
+                    const groundHeight = getGroundHeight(newX, newZ);
+                    villager.position.set(newX, groundHeight, newZ);
+                    
+                    // 让村民面向移动方向
+                    if (villager.userData.moveDirection.length() > 0) {
+                        villager.rotation.y = Math.atan2(
+                            villager.userData.moveDirection.x,
+                            villager.userData.moveDirection.z
+                        );
+                    }
+                }
+            }
+            
+            // 更新动物
+            for (let i = animals.length - 1; i >= 0; i--) {
+                const animal = animals[i];
+                
+                // 如果动物已死亡，跳过更新
+                if (animal.userData.health <= 0) continue;
+                
+                animal.userData.moveTimer += delta;
+                animal.userData.pathfindingTimer += delta;
+                
+                // 每5秒改变一次方向
+                if (animal.userData.moveTimer > 5) {
+                    animal.userData.moveTimer = 0;
+                    
+                    // 检查是否离家太远
+                    const distanceFromHome = animal.position.distanceTo(animal.userData.homePosition);
+                    
+                    if (distanceFromHome > animal.userData.maxWanderDistance) {
+                        // 如果太远，向家的方向移动
+                        const homeDirection = new THREE.Vector3().subVectors(
+                            animal.userData.homePosition, 
+                            animal.position
+                        ).normalize();
+                        
+                        animal.userData.moveDirection.copy(homeDirection);
+                    } else {
+                        // 随机方向
+                        animal.userData.moveDirection.set(
+                            Math.random() - 0.5,
+                            0,
+                            Math.random() - 0.5
+                        ).normalize();
+                    }
+                }
+                
+                // 移动动物
+                const moveSpeed = 0.3;
+                let newX = animal.position.x + animal.userData.moveDirection.x * moveSpeed * delta;
+                let newZ = animal.position.z + animal.userData.moveDirection.z * moveSpeed * delta;
+                
+                // 边界检查
+                if (Math.abs(newX) < worldSize - 1 && Math.abs(newZ) < worldSize - 1) {
+                    // 增强障碍物检测 - 检查多个点以提高精度
+                    let hasObstacle = false;
+                    
+                    // 检查前方多个点
+                    for (let t = 0.2; t <= 1.0; t += 0.2) {
+                        const checkX = animal.position.x + animal.userData.moveDirection.x * moveSpeed * delta * t;
+                        const checkZ = animal.position.z + animal.userData.moveDirection.z * moveSpeed * delta * t;
+                        
+                        if (checkPathObstacle(animal.position.x, animal.position.z, checkX, checkZ)) {
+                            hasObstacle = true;
+                            break;
+                        }
+                    }
+                    
+                    if (hasObstacle) {
+                        // 如果有障碍物且寻路计时器超过阈值，尝试多次寻找新路径
+                        if (animal.userData.pathfindingTimer > 0.5) {
+                            let foundPath = false;
+                            
+                            // 尝试多个方向
+                            for (let attempt = 0; attempt < 4 && !foundPath; attempt++) {
+                                const newPath = findPathAroundObstacle(animal, newX, newZ);
+                                if (newPath && !checkPathObstacle(animal.position.x, animal.position.z, newPath.x, newPath.z)) {
+                                    newX = newPath.x;
+                                    newZ = newPath.z;
+                                    foundPath = true;
+                                    
+                                    // 更新移动方向
+                                    animal.userData.moveDirection.set(
+                                        newX - animal.position.x,
+                                        0,
+                                        newZ - animal.position.z
+                                    ).normalize();
+                                }
+                            }
+                            
+                            // 如果多次尝试后仍找不到路径，停止移动一段时间
+                            if (!foundPath) {
+                                animal.userData.moveDirection.set(0, 0, 0);
+                                animal.userData.moveTimer = 4; // 停止移动一段时间后再尝试
+                            }
+                            
+                            animal.userData.pathfindingTimer = 0;
+                        }
+                    }
+                    
+                    const groundHeight = getGroundHeight(newX, newZ);
+                    animal.position.set(newX, groundHeight, newZ);
+                    
+                    // 让动物面向移动方向
+                    if (animal.userData.moveDirection.length() > 0) {
+                        animal.rotation.y = Math.atan2(
+                            animal.userData.moveDirection.x,
+                            animal.userData.moveDirection.z
+                        );
+                    }
+                }
+            }
+            
+            // 更新掉落物品
+            for (let i = droppedItems.length - 1; i >= 0; i--) {
+                const item = droppedItems[i];
+                
+                // 减少拾取延迟
+                if (item.userData.pickupDelay > 0) {
+                    item.userData.pickupDelay -= delta;
+                }
+                
+                // 使物品旋转
+                item.rotation.y += delta * 2;
+                
+                // 使物品上下浮动
+                item.position.y = getGroundHeight(item.position.x, item.position.z) + 0.3 + Math.sin(performance.now() * 0.003) * 0.1;
+                
+                // 检查玩家是否可以拾取物品
+                if (item.userData.pickupDelay <= 0) {
+                    const distanceToPlayer = item.position.distanceTo(camera.position);
+                    if (distanceToPlayer < 1.5) {
+                        // 拾取物品
+                        addItemToInventory(item.userData.type);
+                        scene.remove(item);
+                        droppedItems.splice(i, 1);
+                        
+                        // 更新物品栏显示
+                        updateHotbar();
+                    }
+                }
+            }
+        }
+
+        // 添加物品到物品栏
+        function addItemToInventory(type) {
+            if (!inventory[type]) {
+                inventory[type] = 0;
+            }
+            inventory[type]++;
+            
+            // 更新物品栏显示
+            updateInventoryDisplay();
+        }
+
+        // 更新物品栏显示
+        function updateInventoryDisplay() {
+            // 更新物品栏中的数量显示
+            const inventoryEl = document.getElementById('inventory');
+            const itemSlots = inventoryEl.querySelectorAll('.inventory-slot');
+            
+            itemSlots.forEach(slot => {
+                if (slot.dataset.type in dropItemColors) {
+                    const count = slot.querySelector('.item-count');
+                    if (count) {
+                        count.textContent = inventory[slot.dataset.type] || 0;
+                    }
+                }
+            });
+        }
+
+        // 创建物品栏
+        function createInventory() {
+            const inventoryEl = document.getElementById('inventory');
+            inventoryEl.innerHTML = '';
+            
+            // 添加方块类型
+            const blockTypes = Object.keys(blockColors);
+            for (let i = 0; i < blockTypes.length; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'inventory-slot';
+                slot.textContent = blockTypes[i].charAt(0).toUpperCase();
+                slot.dataset.type = blockTypes[i];
+                
+                if (blockTypes[i] === selectedBlockType) {
+                    slot.classList.add('selected');
+                }
+                
+                slot.addEventListener('click', function(event) {
+                    event.stopPropagation();
+                    document.querySelectorAll('.inventory-slot').forEach(s => s.classList.remove('selected'));
+                    this.classList.add('selected');
+                    selectedBlockType = this.dataset.type;
+                    
+                    // 同步更新快捷栏选择
+                    const index = blockTypes.indexOf(selectedBlockType);
+                    if (index >= 0 && index < 9) {
+                        selectedHotbarSlot = index;
+                        updateHotbar();
+                    }
+                });
+                
+                inventoryEl.appendChild(slot);
+            }
+            
+            // 添加掉落物品类型
+            const dropTypes = Object.keys(dropItemColors);
+            for (let i = 0; i < dropTypes.length; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'inventory-slot';
+                slot.textContent = dropTypes[i].charAt(0).toUpperCase();
+                slot.dataset.type = dropTypes[i];
+                
+                // 添加数量显示
+                const count = document.createElement('div');
+                count.className = 'item-count';
+                count.textContent = inventory[dropTypes[i]] || 0;
+                slot.appendChild(count);
+                
+                inventoryEl.appendChild(slot);
+            }
+            
+            // 创建快捷栏
+            createHotbar();
+        }
+
+        // 创建快捷栏
+        function createHotbar() {
+            const hotbar = document.getElementById('hotbar');
+            hotbar.innerHTML = '';
+            
+            // 添加方块类型到快捷栏
+            const blockTypes = Object.keys(blockColors);
+            const maxSlots = Math.min(9, blockTypes.length);
+            
+            for (let i = 0; i < maxSlots; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'hotbar-slot';
+                slot.textContent = blockTypes[i].charAt(0).toUpperCase();
+                slot.dataset.type = blockTypes[i];
+                slot.dataset.index = i;
+                
+                if (i === selectedHotbarSlot) {
+                    slot.classList.add('selected');
+                    selectedBlockType = blockTypes[i];
+                }
+                
+                hotbar.appendChild(slot);
+            }
+        }
+
+        // 更新快捷栏
+        function updateHotbar() {
+            const hotbar = document.getElementById('hotbar');
+            const slots = hotbar.querySelectorAll('.hotbar-slot');
+            
+            // 更新选中状态
+            slots.forEach(slot => {
+                if (parseInt(slot.dataset.index) === selectedHotbarSlot) {
+                    slot.classList.add('selected');
+                } else {
+                    slot.classList.remove('selected');
+                }
+            });
+            
+            // 更新物品栏中的数量显示
+            updateInventoryDisplay();
+        }
+
+        // 键盘事件处理
+        function onKeyDown(event) {
+            if (!gameStarted) return;
+            
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = true;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = true;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = true;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = true;
+                    break;
+                case 'Space':
+                    if (canJump) velocity.y += 20; // 增加跳跃高度
+                    break;
+                case 'Escape':
+                    if (controls.isLocked) {
+                        controls.unlock();
+                        document.getElementById('menu').style.display = 'block';
+                        inventoryOpen = false;
+                        document.getElementById('inventory').style.display = 'none';
+                    } else {
+                        // 如果菜单显示，点击ESC应该重新锁定控制
+                        if (document.getElementById('menu').style.display === 'block') {
+                            document.getElementById('menu').style.display = 'none';
+                            setTimeout(() => {
+                                controls.lock(); // 延迟锁定控制，确保菜单已经隐藏
+                            }, 100);
+                        }
+                    }
+                    break;
+                case 'KeyE':
+                    // 切换物品栏显示
+                    inventoryOpen = !inventoryOpen;
+                    document.getElementById('inventory').style.display = inventoryOpen ? 'flex' : 'none';
+                    break;
+                case 'KeyF':
+                    // 切换飞行模式
+                    isFlying = !isFlying;
+                    // 显示飞行模式状态
+                    const flyingStatus = document.getElementById('flying-status');
+                    if (!flyingStatus) {
+                        const statusElem = document.createElement('div');
+                        statusElem.id = 'flying-status';
+                        statusElem.style.position = 'absolute';
+                        statusElem.style.top = '60px';
+                        statusElem.style.left = '10px';
+                        statusElem.style.color = 'white';
+                        statusElem.style.fontFamily = 'Arial, sans-serif';
+                        statusElem.style.fontSize = '16px';
+                        statusElem.style.textShadow = '2px 2px 2px rgba(0,0,0,0.5)';
+                        document.body.appendChild(statusElem);
+                    }
+                    document.getElementById('flying-status').textContent = isFlying ? '飞行模式: 开启' : '飞行模式: 关闭';
+                    document.getElementById('flying-status').style.display = 'block';
+                    setTimeout(() => {
+                        document.getElementById('flying-status').style.display = 'none';
+                    }, 2000);
+                    break;
+                case 'KeyG':
+                    // G键用于在飞行模式下下降
+                    keyStates['G'] = true;
+                    break;
+                case 'KeyH':
+                    debugMode = !debugMode;
+                    document.getElementById('debug-info').style.display = debugMode ? 'block' : 'none';
+                    break;
+                // 数字键1-9选择快捷栏
+                case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5':
+                case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9':
+                    const index = parseInt(event.code.replace('Digit', '')) - 1;
+                    const blockTypes = Object.keys(blockColors);
+                    if (index < blockTypes.length) {
+                        selectedHotbarSlot = index;
+                        selectedBlockType = blockTypes[index];
+                        updateHotbar();
+                    }
+                    break;
+            }
+        }
+
+        function onKeyUp(event) {
+            if (!gameStarted) return;
+            
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = false;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = false;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = false;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = false;
+                    break;
+                case 'KeyG':
+                    keyStates['G'] = false;
+                    break;
+            }
+        }
+
+        // 鼠标事件处理
+        function onMouseDown(event) {
+            // 防止多次点击导致跳出和程序崩溃
+            event.preventDefault();
+            event.stopPropagation();
+            
+            // 确保控制器已初始化
+            if (!controls) {
+                console.error("控制器未初始化");
+                return;
+            }
+            
+            // 如果游戏已开始但鼠标未锁定，尝试重新锁定
+            if (gameStarted && !controls.isLocked && !inventoryOpen && document.getElementById('menu').style.display !== 'block') {
+                try {
+                    controls.lock();
+                } catch (e) {
+                    console.error("锁定控制器失败:", e);
+                }
+                return;
+            }
+            
+            // 如果鼠标未锁定，尝试处理物品栏点击
+            if (!controls.isLocked) {
+                // 检查是否点击了物品栏
+                if (document.getElementById('inventory').style.display === 'flex') {
+                    const slots = document.querySelectorAll('.inventory-slot');
+                    slots.forEach(slot => {
+                        // 检查点击事件是否在这个槽位的范围内
+                        const rect = slot.getBoundingClientRect();
+                        if (event.clientX >= rect.left && event.clientX <= rect.right &&
+                            event.clientY >= rect.top && event.clientY <= rect.bottom) {
+                            // 更新选中的方块类型
+                            document.querySelectorAll('.inventory-slot').forEach(s => s.classList.remove('selected'));
+                            slot.classList.add('selected');
+                            selectedBlockType = slot.dataset.type;
+                            
+                            // 同步更新快捷栏选择
+                            const blockTypes = Object.keys(blockColors);
+                            const index = blockTypes.indexOf(selectedBlockType);
+                            if (index >= 0 && index < 9) {
+                                selectedHotbarSlot = index;
+                                updateHotbar();
+                            }
+                        }
+                    });
+                }
+                return;
+            }
+            
+            // 如果物品栏打开，不处理方块操作
+            if (inventoryOpen) return;
+            
+            mouse.x = 0;
+            mouse.y = 0;
+            raycaster.setFromCamera(mouse, camera);
+            
+            // 检查是否点击了方块
+            const blockIntersects = raycaster.intersectObjects(Object.values(blocks));
+            
+            if (blockIntersects.length > 0) {
+                const intersect = blockIntersects[0];
+                const block = intersect.object;
+                
+                if (event.button === 0) { // 左键 - 放置方块
+                    const face = intersect.face;
+                    const normal = face.normal;
+                    const newPos = block.position.clone().add(normal);
+                    
+                    // 检查是否在世界边界内
+                    if (Math.abs(newPos.x) < worldSize && Math.abs(newPos.z) < worldSize) {
+                        const key = `${newPos.x},${newPos.y},${newPos.z}`;
+                        if (!blocks[key]) {
+                            createBlock(newPos.x, newPos.y, newPos.z, selectedBlockType);
+                        }
+                    }
+                } else if (event.button === 2) { // 右键 - 破坏方块
+                    const pos = block.position;
+                    removeBlock(pos.x, pos.y, pos.z);
+                }
+                return;
+            }
+            
+            // 检查是否点击了动物
+            const animalIntersects = raycaster.intersectObjects(animals.flatMap(animal => animal.children));
+            
+            if (animalIntersects.length > 0) {
+                const intersect = animalIntersects[0];
+                let animal = intersect.object;
+                
+                // 找到动物的根对象
+                while (animal.parent && !animals.includes(animal)) {
+                    animal = animal.parent;
+                }
+                
+                if (animals.includes(animal)) {
+                    if (event.button === 2) { // 右键 - 攻击动物
+                        // 减少动物生命值
+                        animal.userData.health--;
+                        
+                        // 动物受伤效果
+                        animal.children.forEach(part => {
+                            if (part.material) {
+                                part.material.color.setHex(0xff0000); // 变红
+                                setTimeout(() => {
+                                    if (part.material) {
+                                        // 恢复原色
+                                        const colors = { cow: 0xFFFFFF, pig: 0xFFB6C1, sheep: 0xF5F5F5 };
+                                        const type = animal.userData.type;
+                                        part.material.color.setHex(colors[type] || 0xFFFFFF);
+                                    }
+                                }, 200);
+                            }
+                        });
+                        
+                        // 如果动物死亡
+                        if (animal.userData.health <= 0) {
+                            // 创建掉落物品
+                            createDroppedItem(
+                                animal.position.x,
+                                animal.position.y,
+                                animal.position.z,
+                                animal.userData.dropType
+                            );
+                            
+                            // 移除动物
+                            scene.remove(animal);
+                            animals.splice(animals.indexOf(animal), 1);
+                        }
+                    }
+                }
+            }
+            
+            // 检查是否点击了掉落物品
+            const itemIntersects = raycaster.intersectObjects(droppedItems);
+            
+            if (itemIntersects.length > 0 && event.button === 0) { // 左键 - 拾取物品
+                const item = itemIntersects[0].object;
+                if (item.userData.pickupDelay <= 0) {
+                    // 拾取物品
+                    addItemToInventory(item.userData.type);
+                    scene.remove(item);
+                    droppedItems.splice(droppedItems.indexOf(item), 1);
+                    
+                    // 更新物品栏显示
+                    updateHotbar();
+                }
+            }
+        }
+
+        // 窗口大小调整
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 初始化游戏
+        function initGame() {
+            if (gameInitialized) return;
+            
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 15, 10); // 提高初始高度，确保在地面上方
+
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            // 创建控制器
+            controls = new THREE.PointerLockControls(camera, document.body);
+            
+            // 锁定/解锁事件
+            controls.addEventListener('lock', function() {
+                document.getElementById('menu').style.display = 'none';
+                document.getElementById('info').style.display = 'block';
+                document.getElementById('crosshair').style.display = 'block';
+                document.getElementById('health-bar').style.display = 'block';
+                document.getElementById('hotbar').style.display = 'flex';
+                controlsLocked = true;
+                lastFocusTime = Date.now();
+            });
+            
+            controls.addEventListener('unlock', function() {
+                if (gameStarted) {
+                    document.getElementById('info').style.display = 'none';
+                    document.getElementById('crosshair').style.display = 'none';
+                    document.getElementById('health-bar').style.display = 'none';
+                    controlsLocked = false;
+                    
+                    // 如果不是因为打开菜单或物品栏而解锁，则在点击时自动重新锁定
+                    if (!inventoryOpen && document.getElementById('menu').style.display !== 'block') {
+                        // 添加一次性点击事件监听器，点击后重新锁定
+                        const relockHandler = function() {
+                            if (gameStarted && !controls.isLocked && !inventoryOpen && 
+                                document.getElementById('menu').style.display !== 'block') {
+                                controls.lock();
+                            }
+                            document.removeEventListener('click', relockHandler);
+                        };
+                        document.addEventListener('click', relockHandler);
+                    }
+                }
+            });
+
+            // 添加光源
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 100, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 500;
+            scene.add(directionalLight);
+
+            // 生成地形
+            generateTerrain();
+            
+            // 生成村民和动物
+            spawnVillagers();
+            spawnAnimals();
+            
+            // 创建物品栏
+            createInventory();
+            
+            // 添加事件监听器
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            document.addEventListener('mousedown', onMouseDown);
+            window.addEventListener('resize', onWindowResize);
+            
+            // 阻止右键菜单
+            document.addEventListener('contextmenu', function(event) {
+                event.preventDefault();
+            });
+            
+            // 开始按钮事件
+            document.getElementById('start-button').addEventListener('click', function(event) {
+                // 阻止事件冒泡和默认行为，防止程序崩溃
+                event.preventDefault();
+                event.stopPropagation();
+                
+                console.log("开始游戏按钮被点击");
+                
+                // 确保游戏已初始化
+                if (!gameInitialized) {
+                    console.log("游戏尚未初始化，正在初始化...");
+                    initGame();
+                }
+                
+                // 设置游戏状态和UI
+                gameStarted = true;
+                document.getElementById('menu').style.display = 'none';
+                document.getElementById('info').style.display = 'block';
+                document.getElementById('crosshair').style.display = 'block';
+                document.getElementById('health-bar').style.display = 'block';
+                document.getElementById('hotbar').style.display = 'flex';
+                
+                // 确保controls已定义后再锁定
+                if (controls) {
+                    try {
+                        controls.lock();
+                    } catch (e) {
+                        console.error("锁定控制器失败:", e);
+                    }
+                } else {
+                    console.error("控制器未初始化");
+                }
+                
+                // 确保动画循环已启动
+                if (typeof animate === 'function') {
+                    animate();
+                } else {
+                    console.error("动画函数未定义");
+                }
+            });
+            
+            // 选项按钮事件
+            document.getElementById('options-button').addEventListener('click', function() {
+                alert('选项功能尚未实现');
+            });
+            
+            // 帮助按钮事件
+            document.getElementById('help-button').addEventListener('click', function() {
+                alert('WASD: 移动\n空格: 跳跃\n鼠标: 视角控制\n左键: 放置方块/收集物品\n右键: 破坏方块/攻击动物\nE: 物品栏\n1-9: 快速选择物品\nESC: 菜单');
+            });
+            
+            gameInitialized = true;
+        }
+
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (!gameStarted) return;
+            
+            // 计算帧率
+            const time = performance.now();
+            frameCount++;
+            if (time - lastFpsUpdateTime > 1000) {
+                fps = Math.round((frameCount * 1000) / (time - lastFpsUpdateTime));
+                lastFpsUpdateTime = time;
+                frameCount = 0;
+            }
+            
+            // 计算时间增量并限制最大值以防止卡顿
+            const delta = Math.min((time - prevTime) / 1000, 0.1);
+            prevTime = time;
+            
+            // 检查是否需要重新获取焦点（解决外部窗口干扰问题）
+            if (controlsLocked && document.hasFocus() && Date.now() - lastFocusTime > 500) {
+                // 如果页面有焦点但控制被锁定，且不是刚刚获得焦点，尝试重新锁定
+                if (!inventoryOpen && document.getElementById('menu').style.display !== 'block') {
+                    controls.lock();
+                }
+            }
+            
+            // 更新玩家位置
+            velocity.x -= velocity.x * 10.0 * delta;
+            velocity.z -= velocity.z * 10.0 * delta;
+            
+            // 飞行模式下不应用重力
+            if (!isFlying) {
+                velocity.y -= 9.8 * 20.0 * delta; // 重力
+            } else {
+                velocity.y *= 0.9; // 在飞行模式下减缓垂直速度
+            }
+            
+            // 处理键盘输入 - 使用moveForward等变量而不是keyStates
+            direction.z = Number(moveForward) - Number(moveBackward);
+            direction.x = Number(moveRight) - Number(moveLeft);
+            
+            if (direction.length() > 0) {
+                direction.normalize();
+            }
+            
+            // 飞行模式 - F键匀速上升，G键匀速下降
+            if (isFlying) {
+                // F键已经在onKeyDown中设置为切换飞行模式
+                // 现在让飞行模式下自动上升
+                velocity.y = 5.0; // 匀速上升
+                
+                // 如果按下G键，则下降
+                if (keyStates['g'] || keyStates['G']) {
+                    velocity.y = -5.0; // 匀速下降
+                }
+            }
+            
+            // 应用移动速度
+            const moveSpeed = isFlying ? 30.0 : 20.0; // 飞行模式下移动更快
+            
+            if (direction.z !== 0) velocity.z -= direction.z * moveSpeed * delta;
+            if (direction.x !== 0) velocity.x -= direction.x * moveSpeed * delta;
+            
+            controls.moveRight(-velocity.x * delta);
+            controls.moveForward(-velocity.z * delta);
+            
+            camera.position.y += velocity.y * delta;
+            
+            // 检测地面碰撞
+            const groundHeight = getGroundHeight(camera.position.x, camera.position.z);
+            
+            // 确保玩家站在地面上（非飞行模式）
+            if (!isFlying) {
+                if (camera.position.y < groundHeight + 0.1) {
+                    velocity.y = 0;
+                    camera.position.y = groundHeight + 0.1;
+                    canJump = true;
+                } else {
+                    canJump = false;
+                }
+            } else {
+                // 飞行模式下不受重力影响，但仍然检查地下碰撞
+                if (camera.position.y < groundHeight - 5) { // 允许飞行到地下5个方块
+                    camera.position.y = groundHeight - 5;
+                    velocity.y = 0;
+                }
+            }
+            
+            // 初始化时确保玩家在地面上
+            if (firstUpdate) {
+                camera.position.y = groundHeight + 1.8; // 玩家高度
+                firstUpdate = false;
+            }
+            
+            // 边界检测
+            if (Math.abs(camera.position.x) >= worldSize || Math.abs(camera.position.z) >= worldSize) {
+                // 如果超出边界，将玩家推回边界内
+                if (Math.abs(camera.position.x) >= worldSize) {
+                    const sign = Math.sign(camera.position.x);
+                    camera.position.x = sign * (worldSize - 1);
+                }
+                
+                if (Math.abs(camera.position.z) >= worldSize) {
+                    const sign = Math.sign(camera.position.z);
+                    camera.position.z = sign * (worldSize - 1);
+                }
+                
+                // 反转速度，让玩家有一种被弹回的感觉
+                velocity.x *= -0.5;
+                velocity.z *= -0.5;
+            }
+            
+            // 更新村民和动物
+            updateEntities(delta);
+            
+            // 更新调试信息
+            if (debugMode) {
+                document.getElementById('debug-info').innerHTML = `
+                    <div>位置: ${camera.position.x.toFixed(2)}, ${camera.position.y.toFixed(2)}, ${camera.position.z.toFixed(2)}</div>
+                    <div>速度: ${velocity.x.toFixed(2)}, ${velocity.y.toFixed(2)}, ${velocity.z.toFixed(2)}</div>
+                    <div>方块数: ${Object.keys(blocks).length}</div>
+                    <div>村民数: ${villagers.length}</div>
+                    <div>动物数: ${animals.length}</div>
+                    <div>掉落物品: ${droppedItems.length}</div>
+                    <div>FPS: ${(1 / delta).toFixed(0)}</div>
+                    <div>控制锁定: ${controlsLocked ? '是' : '否'}</div>
+                    <div>物品栏打开: ${inventoryOpen ? '是' : '否'}</div>
+                `;
+            }
+            
+            prevTime = time;
+            
+            // 渲染场景
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

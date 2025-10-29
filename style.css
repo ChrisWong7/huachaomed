@@ -1,0 +1,33 @@
+body {
+    background-color: #333;
+    color: #fff;
+    font-family: sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+}
+
+#game-container {
+    margin: 0 auto;
+    position: relative;
+    width: 400px;
+}
+
+canvas {
+    background-color: #000;
+    border: 1px solid #fff;
+    display: block;
+    margin: 0 auto;
+}
+
+#score {
+    font-size: 24px;
+    margin: 10px 0;
+    font-weight: bold;
+}
+
+#instructions {
+    margin: 15px 0;
+    font-size: 16px;
+    color: #ccc;
+}

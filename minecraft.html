@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简易Minecraft</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            font-family: Arial, sans-serif;
+        }
+        canvas { 
+            display: block; 
+            width: 100%; 
+            height: 100%;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            pointer-events: none;
+            text-shadow: 1px 1px 1px black;
+        }
+        #blockSelector {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        .block {
+            width: 50px;
+            height: 50px;
+            border: 2px solid white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 1px black;
+        }
+        .block.selected {
+            border-color: yellow;
+            box-shadow: 0 0 10px yellow;
+        }
+        #grass { background-color: #5CAB55; }
+        #dirt { background-color: #8B4513; }
+        #stone { background-color: #888888; }
+        #wood { background-color: #6E4C1E; }
+    </style>
+</head>
+<body>
+    <div id="info">
+        左键：放置方块 | 右键：删除方块 | WASD：移动 | 空格：跳跃 | 鼠标：视角
+    </div>
+    <div id="blockSelector">
+        <div id="grass" class="block selected">草</div>
+        <div id="dirt" class="block">土</div>
+        <div id="stone" class="block">石</div>
+        <div id="wood" class="block">木</div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/PointerLockControls.js"></script>
+    <script>
+        // 游戏主要变量
+        let scene, camera, renderer, controls;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = false;
+        let velocity = new THREE.Vector3();
+        let direction = new THREE.Vector3();
+        let prevTime = performance.now();
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+        let blocks = {};
+        let selectedBlockType = 'grass';
+
+        // 方块颜色
+        const blockColors = {
+            'grass': 0x5CAB55,
+            'dirt': 0x8B4513,
+            'stone': 0x888888,
+            'wood': 0x6E4C1E
+        };
+
+        // 初始化场景
+        function init() {
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB); // 天空蓝色
+
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.y = 2;
+
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            // 添加光源
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            directionalLight.position.set(10, 20, 10);
+            scene.add(directionalLight);
+
+            // 创建地面
+            createGround();
+
+            // 设置控制器
+            controls = new THREE.PointerLockControls(camera, document.body);
+            
+            // 点击屏幕锁定鼠标
+            document.addEventListener('click', function() {
+                if (!controls.isLocked) {
+                    controls.lock();
+                }
+            });
+
+            // 监听键盘事件
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            
+            // 监听鼠标事件
+            document.addEventListener('mousedown', onMouseDown);
+            
+            // 监听方块选择
+            document.querySelectorAll('.block').forEach(block => {
+                block.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    document.querySelector('.block.selected').classList.remove('selected');
+                    this.classList.add('selected');
+                    selectedBlockType = this.id;
+                });
+            });
+
+            // 窗口大小调整
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // 创建地面
+        function createGround() {
+            const size = 20;
+            for (let x = -size; x <= size; x++) {
+                for (let z = -size; z <= size; z++) {
+                    createBlock('grass', x, -1, z);
+                    
+                    // 随机添加一些方块作为地形
+                    if (Math.random() < 0.05) {
+                        const height = Math.floor(Math.random() * 3) + 1;
+                        for (let y = 0; y < height; y++) {
+                            createBlock('dirt', x, y, z);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 创建方块
+        function createBlock(type, x, y, z) {
+            const geometry = new THREE.BoxGeometry(1, 1, 1);
+            const material = new THREE.MeshLambertMaterial({ color: blockColors[type] });
+            const block = new THREE.Mesh(geometry, material);
+            block.position.set(x, y, z);
+            block.userData.type = type;
+            scene.add(block);
+            
+            // 存储方块位置
+            const key = `${x},${y},${z}`;
+            blocks[key] = block;
+            
+            return block;
+        }
+
+        // 删除方块
+        function removeBlock(x, y, z) {
+            const key = `${x},${y},${z}`;
+            if (blocks[key]) {
+                scene.remove(blocks[key]);
+                delete blocks[key];
+            }
+        }
+
+        // 键盘按下事件
+        function onKeyDown(event) {
+            switch (event.code) {
+                case 'KeyW': moveForward = true; break;
+                case 'KeyS': moveBackward = true; break;
+                case 'KeyA': moveLeft = true; break;
+                case 'KeyD': moveRight = true; break;
+                case 'Space':
+                    if (canJump) {
+                        velocity.y = 10;
+                    }
+                    canJump = false;
+                    break;
+            }
+        }
+
+        // 键盘抬起事件
+        function onKeyUp(event) {
+            switch (event.code) {
+                case 'KeyW': moveForward = false; break;
+                case 'KeyS': moveBackward = false; break;
+                case 'KeyA': moveLeft = false; break;
+                case 'KeyD': moveRight = false; break;
+            }
+        }
+
+        // 鼠标点击事件
+        function onMouseDown(event) {
+            if (!controls.isLocked) return;
+
+            // 从相机发射射线
+            raycaster.setFromCamera(new THREE.Vector2(), camera);
+            const intersects = raycaster.intersectObjects(scene.children);
+
+            if (intersects.length > 0) {
+                const intersect = intersects[0];
+                
+                // 左键放置方块
+                if (event.button === 0) {
+                    const position = intersect.point.add(intersect.face.normal.multiplyScalar(0.5));
+                    const x = Math.round(position.x);
+                    const y = Math.round(position.y);
+                    const z = Math.round(position.z);
+                    
+                    // 检查是否已有方块
+                    const key = `${x},${y},${z}`;
+                    if (!blocks[key]) {
+                        createBlock(selectedBlockType, x, y, z);
+                    }
+                }
+                // 右键删除方块
+                else if (event.button === 2) {
+                    const position = intersect.object.position;
+                    removeBlock(position.x, position.y, position.z);
+                }
+            }
+        }
+
+        // 窗口大小调整
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (controls.isLocked) {
+                const time = performance.now();
+                const delta = (time - prevTime) / 1000;
+
+                // 重力
+                velocity.y -= 9.8 * delta;
+
+                // 移动方向
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                // 移动控制
+                if (moveForward || moveBackward) velocity.z -= direction.z * 10.0 * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * 10.0 * delta;
+
+                // 应用移动
+                controls.moveRight(-velocity.x * delta);
+                controls.moveForward(-velocity.z * delta);
+                
+                // 应用重力
+                camera.position.y += velocity.y * delta;
+                
+                // 碰撞检测（简化版）
+                if (camera.position.y < 1) {
+                    velocity.y = 0;
+                    camera.position.y = 1;
+                    canJump = true;
+                }
+                
+                prevTime = time;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // 阻止右键菜单
+        document.addEventListener('contextmenu', event => event.preventDefault());
+
+        // 启动游戏
+        init();
+        animate();
+    </script>
+</body>
+</html>

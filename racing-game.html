@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>卡通3D赛车</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+<style>
+  body{margin:0;overflow:hidden;background:#87CEEB;font-family:Arial,Helvetica,sans-serif}
+  #hud{position:absolute;top:10px;left:10px;color:#fff;background:rgba(0,0,0,.4);padding:8px 10px;border-radius:8px;font-size:14px}
+  #menu{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.7);padding:20px 24px;border-radius:10px;color:#fff;text-align:center}
+  #menu h1{margin:0 0 10px 0}
+  button{padding:10px 16px;font-size:16px;border:none;border-radius:6px;background:#ff7f50;color:#fff;cursor:pointer}
+  button:hover{background:#ff642d}
+</style>
+</head>
+<body>
+  <div id="hud">速度: <span id="speed">0</span> | 圈: <span id="lap">1</span>/<span id="laps">3</span> | 排名: <span id="rank">1/4</span></div>
+  <div id="menu">
+    <h1>卡通3D赛车</h1>
+    <p>W/S 加速/刹车，A/D 转向</p>
+    <button id="start">开始比赛</button>
+  </div>
+<script>
+let scene,camera,renderer; let curve,trackMesh,ground; let gameStarted=false; const TOTAL_LAPS=3;
+const cars=[], bots=[]; let player; const up=new THREE.Vector3(0,1,0);
+let accelerating=false, braking=false, left=false, right=false; let raceTime=0;
+const ROAD_WIDTH = 12; // 与createTrack中一致
+const ROAD_HALF = ROAD_WIDTH/2;
+const LANE_HALF = ROAD_WIDTH*0.35; // 近似车道半宽，超过则认为出界
+
+function init(){
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,2000);
+  camera.position.set(0,8,16);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; document.body.appendChild(renderer.domElement);
+  const ambient=new THREE.AmbientLight(0xffffff,0.6); scene.add(ambient);
+  const sun=new THREE.DirectionalLight(0xffffff,0.9); sun.position.set(80,120,60); sun.castShadow=true; scene.add(sun);
+  createTrack(); createCars();
+  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  document.addEventListener('keydown',e=>{switch(e.code){case 'KeyW':case 'ArrowUp':accelerating=true;break;case 'KeyS':case 'ArrowDown':braking=true;break;case 'KeyA':case 'ArrowLeft':left=true;break;case 'KeyD':case 'ArrowRight':right=true;break;}});
+  document.addEventListener('keyup',e=>{switch(e.code){case 'KeyW':case 'ArrowUp':accelerating=false;break;case 'KeyS':case 'ArrowDown':braking=false;break;case 'KeyA':case 'ArrowLeft':left=false;break;case 'KeyD':case 'ArrowRight':right=false;break;}});
+}
+
+function createTrack(){
+  const pts=[
+    new THREE.Vector3(0,0,0), new THREE.Vector3(60,0,30), new THREE.Vector3(140,0,0),
+    new THREE.Vector3(100,0,-90), new THREE.Vector3(0,0,-120), new THREE.Vector3(-90,0,-50),
+    new THREE.Vector3(-140,0,40), new THREE.Vector3(-40,0,120)
+  ];
+  curve=new THREE.CatmullRomCurve3(pts,true,'centripetal',0.5);
+  // 构建平面赛道（道路带），避免“黄色外层”遮挡
+  const roadW = 12; const N = 600;
+  const spaced = curve.getSpacedPoints(N);
+  const positions = new Float32Array((N+1)*2*3); // 两侧顶点
+  const indices = [];
+  for(let i=0;i<=N;i++){
+    const u = (i%N)/N;
+    const p = spaced[i%N];
+    const t = curve.getTangentAt(u).normalize();
+    const lateral = new THREE.Vector3().crossVectors(t, new THREE.Vector3(0,1,0)).normalize();
+    const left = p.clone().add(lateral.clone().multiplyScalar(-roadW/2));
+    const right = p.clone().add(lateral.clone().multiplyScalar(roadW/2));
+    // 稍微抬高，避免Z冲突
+    left.y += 0.01; right.y += 0.01;
+    positions.set([left.x,left.y,left.z], i*6 + 0);
+    positions.set([right.x,right.y,right.z], i*6 + 3);
+    if(i<N){
+      const a = i*2, b = i*2+1, c = (i+1)*2, d = (i+1)*2+1;
+      indices.push(a,b,c, b,d,c);
+    } else { // 闭合最后一段到起点
+      const a = i*2, b = i*2+1, c = 0, d = 1;
+      indices.push(a,b,c, b,d,c);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({color:0x444444, roughness:1, metalness:0, side:THREE.DoubleSide});
+  trackMesh = new THREE.Mesh(geo, mat); trackMesh.receiveShadow=true; scene.add(trackMesh);
+
+  // 中心虚线标记
+  const centerLineGeo = new THREE.BufferGeometry().setFromPoints(spaced.map(p=>p.clone().add(new THREE.Vector3(0,0.02,0))));
+  const centerLineMat = new THREE.LineDashedMaterial({color:0xffffff, dashSize:4, gapSize:2});
+  const centerLine = new THREE.Line(centerLineGeo, centerLineMat);
+  centerLine.computeLineDistances(); scene.add(centerLine);
+
+  // 侧边实线（左/右）
+  const leftPts = spaced.map((p,i)=>{
+    const u = i/N; const t = curve.getTangentAt(u).normalize(); const lateral = new THREE.Vector3().crossVectors(t, new THREE.Vector3(0,1,0)).normalize();
+    const v = p.clone().add(lateral.clone().multiplyScalar(-roadW/2)); v.y += 0.03; return v;
+  });
+  const rightPts = spaced.map((p,i)=>{
+    const u = i/N; const t = curve.getTangentAt(u).normalize(); const lateral = new THREE.Vector3().crossVectors(t, new THREE.Vector3(0,1,0)).normalize();
+    const v = p.clone().add(lateral.clone().multiplyScalar(roadW/2)); v.y += 0.03; return v;
+  });
+  const leftLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftPts), new THREE.LineBasicMaterial({color:0xffffff}));
+  const rightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightPts), new THREE.LineBasicMaterial({color:0xffffff}));
+  scene.add(leftLine); scene.add(rightLine);
+
+  // 地面
+  const groundGeo=new THREE.PlaneGeometry(800,800); const groundMat=new THREE.MeshStandardMaterial({color:0x4CAF50});
+  ground=new THREE.Mesh(groundGeo,groundMat); ground.rotation.x=-Math.PI/2; ground.position.y=-0.5; ground.receiveShadow=true; scene.add(ground);
+}
+
+function createCar(color){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.8,4.0),new THREE.MeshStandardMaterial({color}));
+  body.castShadow=true; body.position.y=0.6; g.add(body);
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.6,1.8), new THREE.MeshStandardMaterial({color:0xeeeeff, transparent:true, opacity:0.9}));
+  cabin.position.set(0,1.0,-0.3); g.add(cabin);
+  const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.1,0.6), new THREE.MeshStandardMaterial({color}));
+  spoiler.position.set(0,1.1,1.9); g.add(spoiler);
+  const wheelGeo=new THREE.CylinderGeometry(0.45,0.45,0.3,16);
+  const wheelMat=new THREE.MeshStandardMaterial({color:0x222222, roughness:1});
+  const w1=new THREE.Mesh(wheelGeo,wheelMat), w2=w1.clone(), w3=w1.clone(), w4=w1.clone();
+  [w1,w2,w3,w4].forEach(w=>{w.rotation.z=Math.PI/2; w.castShadow=true; g.add(w);});
+  w1.position.set(-1.05,0.35,1.2);
+  w2.position.set( 1.05,0.35,1.2);
+  w3.position.set(-1.05,0.35,-1.2);
+  w4.position.set( 1.05,0.35,-1.2);
+  g.userData.wheels=[w1,w2,w3,w4];
+  return g;
+}
+
+function createCars(){
+  player={mesh:createCar(0x3399ff),u:0,speed:0,offset:0,lap:1,name:'你'}; cars.push(player); scene.add(player.mesh);
+  const startPhases=[0.25,0.5,0.75]; const colors=[0xff5555,0x55ff55,0xffaa00];
+  for(let i=0;i<3;i++){
+    const bot={
+      mesh:createCar(colors[i]),
+      u:startPhases[i],
+      speed:22+Math.random()*4,
+      offset:(Math.random()*2-1)*1.8,
+      lap:1,
+      name:'AI'+(i+1),
+      phase:Math.random()*Math.PI*2
+    };
+    bots.push(bot); cars.push(bot); scene.add(bot.mesh);
+  } 
+}
+
+function trackLength(cur){const pts=cur.getSpacedPoints(400);let len=0;for(let i=1;i<pts.length;i++){len+=pts[i].distanceTo(pts[i-1]);}return len;}
+const TRACK_LEN=(()=>{return 1;})(); // u作为归一化长度，按比例更新即可
+
+function placeCar(c){
+  const u=((c.u%1)+1)%1; 
+  const p=curve.getPointAt(u); 
+  const t=curve.getTangentAt(u).normalize(); 
+  const lateral=new THREE.Vector3().crossVectors(t,up).normalize();
+  const pos=p.clone().add(lateral.multiplyScalar(c.offset));
+  pos.y += 0.3; // 把车稍微抬高在路面之上
+  c.mesh.position.copy(pos);
+  c.mesh.lookAt(pos.clone().add(t));
+  if(c.mesh.userData && c.mesh.userData.wheels){
+    const spin = (c.speed*0.05);
+    c.mesh.userData.wheels.forEach(w=>{ w.rotation.x -= spin; });
+  }
+}
+
+function updatePlayer(dt){
+  const accel=22, friction=10, maxSpeed=42, turn=2.2;
+  let dv=(accelerating?accel:0) - (braking?accel*0.9:0) - friction; player.speed=Math.max(0,Math.min(maxSpeed,player.speed + dv*dt));
+  if(left) player.offset-=turn*dt; if(right) player.offset+=turn*dt;
+  // 允许出界，但设置最大偏移范围
+  player.offset = THREE.MathUtils.clamp(player.offset, -ROAD_HALF-1.5, ROAD_HALF+1.5);
+  // 出界减速（越偏离越慢）
+  const absOff = Math.abs(player.offset);
+  if(absOff > LANE_HALF){
+    const off = absOff - LANE_HALF;
+    player.speed = Math.max(0, player.speed - (8 + off*4)*dt);
+  }
+  if(absOff > ROAD_HALF){
+    player.speed = Math.max(0, player.speed - 20*dt);
+  }
+  player.u+= (player.speed*dt)/ (180);
+  if(player.u>=1){player.u-=1; player.lap++;}
+  placeCar(player);
+}
+
+function updateBots(dt){
+  raceTime+=dt;
+  const playerProgress=player.lap + ((player.u%1)+1)%1;
+  bots.forEach((b,i)=>{
+    const botProg=b.lap + ((b.u%1)+1)%1;
+    const base=22+4*Math.sin(raceTime*0.6 + b.phase);
+    const diff=(playerProgress-botProg);
+    b.target=(base + diff*2.5);
+    b.speed+= (b.target-b.speed)*1.0*dt;
+    b.speed=THREE.MathUtils.clamp(b.speed,12,32);
+    b.offset=Math.sin(raceTime*0.8 + b.phase)*1.8;
+    // 允许出界但更强减速
+    const absOff = Math.abs(b.offset);
+    if(absOff > LANE_HALF){
+      const off = absOff - LANE_HALF;
+      b.speed = Math.max(0, b.speed - (10 + off*4)*dt);
+      b.offset -= Math.sign(b.offset) * 0.5 * dt;
+    }
+    if(absOff > ROAD_HALF){
+      b.speed = Math.max(0, b.speed - 24*dt);
+      b.offset -= Math.sign(b.offset) * 1.0 * dt;
+    }
+    b.u+= (b.speed*dt)/(180);
+    if(b.u>=1){b.u-=1; b.lap++;}
+    placeCar(b);
+  });
+}
+
+function updateHUD(){
+  document.getElementById('speed').textContent = Math.round(player.speed);
+  document.getElementById('lap').textContent = Math.min(player.lap,TOTAL_LAPS);
+  const ranks=cars.map(c=>({c,prog:c.lap + (((c.u%1)+1)%1)})).sort((a,b)=>b.prog-a.prog);
+  const pos=ranks.findIndex(r=>r.c===player)+1; document.getElementById('rank').textContent=`${pos}/${cars.length}`;
+}
+
+// 计算某车在当前位置的横向向量
+function lateralOf(c){
+  const u=((c.u%1)+1)%1; const t=curve.getTangentAt(u).normalize(); return new THREE.Vector3().crossVectors(t, up).normalize();
+}
+
+// 简易车辆碰撞：近距离时相互推开并减速，同时微调u避免重叠
+function handleCollisions(){
+  const minDist = 2.4; // 更强的最小间距，避免穿越
+  for(let i=0;i<cars.length;i++){
+    for(let j=i+1;j<cars.length;j++){
+      const A=cars[i], B=cars[j];
+      const posA=A.mesh.position, posB=B.mesh.position;
+      const delta = new THREE.Vector3().subVectors(posB, posA);
+      const dist = delta.length();
+      if(dist < minDist){
+        const overlap = (minDist - dist);
+        const uA=((A.u%1)+1)%1, uB=((B.u%1)+1)%1;
+        const tA = curve.getTangentAt(uA).normalize();
+        const tB = curve.getTangentAt(uB).normalize();
+        const lA = lateralOf(A);
+        const lB = lateralOf(B);
+        // 判定前后车（相对A的切线）并进行前进/后退分离
+        const frontIsB = delta.dot(tA) > 0;
+        const front = frontIsB ? B : A;
+        const rear  = frontIsB ? A : B;
+        const forwardPush = 0.003 + overlap*0.0015;
+        front.u += forwardPush;
+        rear.u  -= forwardPush;
+        // 横向分离，避免贴合
+        const sideA = Math.sign(delta.dot(lA)) || 1;
+        const sideB = Math.sign(delta.dot(lB)) || -1;
+        A.offset -= overlap*0.5 * sideA;
+        B.offset += overlap*0.5 * sideB;
+        A.offset = THREE.MathUtils.clamp(A.offset, -ROAD_HALF-1.2, ROAD_HALF+1.2);
+        B.offset = THREE.MathUtils.clamp(B.offset, -ROAD_HALF-1.2, ROAD_HALF+1.2);
+        // 速度惩罚与轻微弹跳（后车更重）
+        front.speed *= 0.83; rear.speed *= 0.72;
+        front.bump = Math.min((front.bump||0)+0.03,0.12);
+        rear.bump = Math.min((rear.bump||0)+0.05,0.16);
+      }
+    }
+  }
+}
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(gameStarted){
+    updatePlayer(dt);
+    updateBots(dt);
+    handleCollisions();
+    updateHUD();
+  }
+  // 跟随摄像机
+  const u=((player.u%1)+1)%1; const t=curve.getTangentAt(u).normalize(); const desired=player.mesh.position.clone().add(t.clone().multiplyScalar(-8)).add(new THREE.Vector3(0,3,0));
+  camera.position.lerp(desired,0.1); camera.lookAt(player.mesh.position);
+  renderer.render(scene,camera);
+  if(gameStarted && player.lap> TOTAL_LAPS){ gameStarted=false; document.getElementById('menu').style.display='block'; document.getElementById('menu').querySelector('h1').textContent='比赛结束'; }
+}
+
+init(); animate();
+
+document.getElementById('start').addEventListener('click',()=>{
+  document.getElementById('menu').style.display='none';
+  // 重置状态（降低AI初始速度）
+  player.u=0; player.speed=0; player.offset=0; player.lap=1; raceTime=0;
+  bots.forEach((b,i)=>{b.u=0.25*(i+1); b.speed=20+Math.random()*4; b.offset=(Math.random()*2-1)*1.8; b.lap=1;});
+  gameStarted=true;
+});
+</script>
+</body>
+</html>

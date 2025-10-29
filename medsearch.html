@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>医学文献与数据智能检索 - 泌尿科·消化科·医疗器械专版</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no,email=no,address=no" />
+  <meta name="x5-orientation" content="portrait" />
+  <meta name="x5-page-mode" content="app" />
+  <meta name="x5-fullscreen" content="true" />
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --accent:#22c55e; --muted:#9ca3af; --text:#e5e7eb;
+      --error:#ef4444; --link:#60a5fa; --urology:#8b5cf6; --gastro:#f59e0b; --device:#06b6d4;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Arial}
+    header{padding:16px 20px;border-bottom:1px solid #1f2937;display:flex;align-items:center;gap:12px;justify-content:space-between}
+    header{margin:0;font-size:18px;font-weight:600}
+    .brand{display:flex;align-items:center;gap:8px}
+    #brandLogo{height:18px;width:auto}
+    .brand-name{font-size:14px;font-weight:600}
+    .container{max-width:1200px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:1fr 280px;gap:20px}
+    .main-content{min-width:0}
+    .sidebar{min-width:0}
+    .panel{background:var(--panel);border:1px solid #1f2937;border-radius:12px;padding:14px;margin-bottom:16px}
+    .search-container .search-bar{display:flex;gap:8px;margin-bottom:12px}
+    .search-container input[type="text"]{flex:1;background:#0b1220;color:var(--text);border:1px solid #1f2937;border-radius:10px;padding:12px}
+    button{background:var(--accent);color:#022c22;border:none;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;font-size:13px}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    .template-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .template-btn{background:#374151;color:var(--text);font-size:12px;padding:6px 10px}
+    .template-btn:hover{background:#4b5563}
+    .template-suggestions{display:none;margin-top:8px;padding:8px;background:#0b1220;border-radius:8px}
+    .suggestion-tags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+    .tag{background:#1f2937;color:var(--text);padding:4px 8px;border-radius:16px;font-size:11px;cursor:pointer;border:1px solid #374151}
+    .tag:hover{background:#374151}
+    .device-tag{border-color:var(--device);color:var(--device)}
+    .regulatory-tag{border-color:var(--urology);color:var(--urology)}
+    .filters{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:12px}
+    .filters label{color:var(--muted)}
+    .filters input, .filters select{background:#0b1220;color:var(--text);border:1px solid #1f2937;border-radius:6px;padding:4px 6px;font-size:12px}
+    .quick-links{background:var(--panel);border:1px solid #1f2937;border-radius:12px;padding:12px}
+    .quick-links h3{margin:0 0 12px 0;font-size:14px;color:var(--accent)}
+    .link-group{margin-bottom:12px}
+    .link-group h4{margin:0 0 6px 0;font-size:12px;color:var(--muted);font-weight:500}
+    .link-group a{display:block;color:var(--link);text-decoration:none;font-size:11px;padding:2px 0;border-radius:4px}
+    .link-group a:hover{background:#1f2937;padding-left:4px}
+    .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:16px}
+    .card{background:#0b1220;border:1px solid #1f2937;border-radius:12px;padding:12px}
+    .card h3{margin:0 0 8px 0;font-size:15px;line-height:1.3}
+    .meta{color:var(--muted);font-size:11px;margin-bottom:8px;display:flex;gap:6px;flex-wrap:wrap}
+    .chip{background:#111827;border:1px solid #1f2937;color:#9CA3AF;padding:2px 6px;border-radius:12px;font-size:10px}
+    .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .links a{color:var(--link);text-decoration:none;font-size:11px}
+    .error{color:var(--error)}
+    mark{background:#fde047;color:#111827;padding:0 2px;border-radius:3px}
+    .recommend{margin-top:20px}
+    .recommend .item{background:#0b1220;border:1px solid #1f2937;border-radius:12px;padding:12px;margin-bottom:8px}
+    footer{margin:20px 0;color:#9CA3AF;font-size:11px;text-align:center}
+    .status{color:var(--muted);font-size:12px;margin:8px 0}
+    @media (max-width: 768px) {
+      .container{grid-template-columns:1fr;gap:16px}
+      .sidebar{order:-1}
+    }
+  </style>
+</head>
+<body>
+  <header>
+     <div class="header-left">
+       <h1>🏥 医学文献与数据智能检索</h1>
+       <span style="color:var(--muted);font-size:12px">泌尿科·消化科·医疗器械专版 · Beta</span>
+     </div>
+     <div class="brand">
+       <img id="brandLogo" src="huachao-logo.png" alt="华超医疗AI搜索平台 Logo" onerror="this.style.display='none'"/>
+       <div class="brand-name">华超医疗AI搜索平台</div>
+     </div>
+   </header>
+  
+  <div class="container">
+    <div class="main-content">
+      <div class="panel">
+        <div class="search-container">
+          <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="输入检索关键词 (如: 前列腺癌 机器人手术 达芬奇)" />
+            <button onclick="performSearch()">检索</button>
+            <button onclick="generateRecommendations()" id="recommendBtn" disabled>生成建议</button>
+          </div>
+          
+          <div class="specialty-templates">
+            <div class="template-buttons">
+              <button onclick="useTemplate('urology')" class="template-btn">🔵 泌尿科</button>
+              <button onclick="useTemplate('gastro')" class="template-btn">🟡 消化科</button>
+              <button onclick="useTemplate('device')" class="template-btn">🔷 医疗器械</button>
+              <button onclick="useTemplate('rct')" class="template-btn">📊 临床研究</button>
+            </div>
+            <div id="templateSuggestions" class="template-suggestions"></div>
+          </div>
+          
+          <div class="filters">
+            <label>年份下限: <input type="number" id="yearFilter" value="2018" min="2000" max="2024" /></label>
+            <label>研究类型: 
+              <select id="studyTypeFilter">
+                <option value="">全部</option>
+                <option value="randomized controlled trial">RCT</option>
+                <option value="meta-analysis">Meta分析</option>
+                <option value="systematic review">系统评价</option>
+                <option value="clinical trial">临床</option>
+                <option value="real world evidence">真实世界研究</option>
+                <option value="device study">器械研究</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="srcCrossref" checked /> Crossref</label>
+            <label><input type="checkbox" id="srcPubMed" checked /> PubMed</label>
+          </div>
+          
+          <div class="ai-config" style="margin-top:12px;padding:8px;background:#0b1220;border-radius:8px;border:1px solid #1f2937">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">🤖 AI增强功能（通过本地代理调用DeepSeek）</div>
+            <div style="font-size:12px;color:var(--accent);margin:4px 0">
+              代理地址: 本地开发 http://localhost:3000；线上使用 /api/deepseek (Netlify Functions)
+            </div>
+            <div id="apiKeyStatus" style="font-size:11px;margin:4px 0;padding:4px;border-radius:4px;background:#0f5132;color:#d1e7dd">
+              ✓ 使用本地/线上代理，API Key通过环境变量设置
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:6px">
+              提示：本地开发走 http://localhost:3000，线上部署走站点相对路径 /api/deepseek。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="status" class="status"></div>
+      <div id="results" class="results"></div>
+      <div id="recommend" class="recommend"></div>
+    </div>
+
+    <div class="sidebar">
+      <div class="quick-links">
+        <h3>🔗 专业指南与数据库</h3>
+        <div class="link-group">
+          <h4>泌尿科指南</h4>
+          <a href="#" onclick="openGuideline('aua')">AUA指南</a>
+          <a href="#" onclick="openGuideline('eau')">EAU指南</a>
+          <a href="#" onclick="openGuideline('nccn-uro')">NCCN泌尿肿瘤</a>
+        </div>
+        <div class="link-group">
+          <h4>消化科指南</h4>
+          <a href="#" onclick="openGuideline('acg')">ACG指南</a>
+          <a href="#" onclick="openGuideline('asge')">ASGE指南</a>
+          <a href="#" onclick="openGuideline('nccn-gi')">NCCN消化肿瘤</a>
+        </div>
+        <div class="link-group">
+          <h4>器械与监管</h4>
+          <a href="#" onclick="openRegulatory('fda')">FDA器械数据库</a>
+          <a href="#" onclick="openRegulatory('ce')">CE标识查询</a>
+          <a href="#" onclick="openRegulatory('nmpa')">NMPA器械查询</a>
+          <a href="#" onclick="openRegulatory('clinicaltrials')">临床研究注册</a>
+        </div>
+        <div class="link-group">
+          <h4>学术检索</h4>
+          <a href="#" onclick="quickSearch('scholar')">Google Scholar</a>
+          <a href="#" onclick="quickSearch('cochrane')">Cochrane图书馆</a>
+          <a href="#" onclick="quickSearch('embase')">Embase</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    免责声明：本工具用于信息检索与学习参考，不构成医疗建议或诊断。临床决策请以最新权威指南与专业医生评估为准。
+  </footer>
+
+<script>
+// 专业关键词库
+const specialtyKeywords = {
+  urology: {
+    diseases: ['前列腺癌', '膀胱癌', '肾癌', '前列腺增生', '尿路结石', '肾结石', '输尿管结石', '尿失禁', '勃起功能障碍'],
+    procedures: ['根治性前列腺切除术', '膀胱全切术', '肾部分切除术', '输尿管镜', '经皮肾镜', '体外冲击波碎石', '前列腺电切术'],
+    devices: ['达芬奇机器人', '钬激光', '绿激光', '等离子电切', '输尿管支架', '人工尿道括约肌', '阴茎假体'],
+    keywords: ['机器人手术', '微创', '腹腔镜', '内镜', '激光治疗', '介入治疗', '放射治疗']
+  },
+  gastro: {
+    diseases: ['胃癌', '结直肠癌', '肝癌', '胰腺癌', '炎症性肠病', '胃食管反流病', '消化性溃疡', '肝硬化'],
+    procedures: ['胃切除术', '结肠切除术', '肝切除术', '胰十二指肠切除术', '内镜下粘膜剥离术', '内镜下粘膜切除术'],
+    devices: ['内镜', '超声内镜', '胶囊内镜', '氩气刀', '射频消融', '微波消融', '支架', '夹子'],
+    keywords: ['内镜治疗', '介入治疗', '消融治疗', '靶向治疗', '免疫治疗', '化疗', '放疗']
+  },
+  device: {
+    categories: ['诊断设备', '治疗设备', '监护设备', '植入器械', '体外诊断', '手术器械'],
+    regulatory: ['FDA批准', 'CE认证', 'NMPA注册', '510k', 'PMA', 'MDR'],
+    studies: ['临床研究', '上市后研究', '真实世界研究', '器械缺陷', '不良事件', ' Recall'],
+    keywords: ['安全性', '有效性', '生物相容性', '临床终点', '对照研究', '多中心研究']
+  }
+};
+
+let lastData = [];
+
+// 工具函数
+function tokens(s) {
+  return (s||'').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5\s]/g,' ').split(/\s+/).filter(Boolean);
+}
+
+function scoreRelevance(query, text) {
+  const qT = new Set(tokens(query));
+  const tT = tokens(text);
+  let hit = 0; 
+  for(const w of tT) { 
+    if(qT.has(w)) hit++; 
+  }
+  // 器械相关词汇加权
+  const deviceBoost = /(device|器械|设备|机器人|激光|内镜|支架)/i.test(text) ? 0.3 : 0;
+  return (hit / Math.sqrt(tT.length + 1)) + deviceBoost;
+}
+
+function highlight(query, text) {
+  const qT = Array.from(new Set(tokens(query))).filter(w=>w.length>1);
+  if(qT.length===0) return text;
+  let out = text;
+  for(const w of qT) {
+    const re = new RegExp(`(${w})`,`gi`);
+    out = out.replace(re,'<mark>$1</mark>');
+  }
+  return out;
+}
+
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  return await res.json();
+}
+
+// 检索模板功能
+function useTemplate(type) {
+  const suggestions = document.getElementById('templateSuggestions');
+  let content = '';
+  
+  switch(type) {
+    case 'urology':
+      content = `
+        <h4>🔵 泌尿科常用检索词：</h4>
+        <div class="suggestion-tags">
+          ${specialtyKeywords.urology.diseases.map(term => 
+            `<span class="tag" onclick="addToSearch('${term}')">${term}</span>`
+          ).join('')}
+        </div>
+        <div class="suggestion-tags">
+          ${specialtyKeywords.urology.devices.map(term => 
+            `<span class="tag device-tag" onclick="addToSearch('${term}')">${term}</span>`
+          ).join('')}
+        </div>
+      `;
+      break;
+    case 'gastro':
+      content = `
+        <h4>🟡 消化科常用检索词：</h4>
+        <div class="suggestion-tags">
+          ${specialtyKeywords.gastro.diseases.map(term => 
+            `<span class="tag" onclick="addToSearch('${term}')">${term}</span>`
+          ).join('')}
+        </div>
+        <div class="suggestion-tags">
+          ${specialtyKeywords.gastro.devices.map(term => 
+            `<span class="tag device-tag" onclick="addToSearch('${term}')">${term}</span>`
+          ).join('')}
+        </div>
+      `;
+      break;
+    case 'device':
+      content = `
+        <h4>🔷 医疗器械检索词：</h4>
+        <div class="suggestion-tags">
+          ${specialtyKeywords.device.categories.map(term => 
+            `<span class="tag" onclick="addToSearch('${term}')">${term}</span>`
+          ).join('')}
+        </div>
+        <div class="suggestion-tags">
+          ${specialtyKeywords.device.regulatory.map(term => 
+            `<span class="tag regulatory-tag" onclick="addToSearch('${term}')">${term}</span>`
+          ).join('')}
+        </div>
+      `;
+      break;
+    case 'rct':
+      content = `
+        <h4>📊 临床研究检索词：</h4>
+        <div class="suggestion-tags">
+          <span class="tag" onclick="addToSearch('randomized controlled trial')">随机对照试验</span>
+          <span class="tag" onclick="addToSearch('clinical trial')">临床</span>
+          <span class="tag" onclick="addToSearch('multicenter study')">多中心研究</span>
+          <span class="tag" onclick="addToSearch('real world evidence')">真实世界证据</span>
+          <span class="tag" onclick="addToSearch('post-market surveillance')">上市后监测</span>
+        </div>
+      `;
+      break;
+  }
+  
+  suggestions.innerHTML = content;
+  suggestions.style.display = 'block';
+}
+
+function addToSearch(term) {
+  const searchInput = document.getElementById('searchInput');
+  const currentValue = searchInput.value.trim();
+  if (currentValue && !currentValue.includes(term)) {
+    searchInput.value = currentValue + ' ' + term;
+  } else if (!currentValue) {
+    searchInput.value = term;
+  }
+}
+
+// 专业指南链接
+function openGuideline(type) {
+  const query = document.getElementById('searchInput').value || '指南';
+  let url = '';
+  
+  switch(type) {
+    case 'aua':
+      url = `https://www.auanet.org/guidelines-and-quality/guidelines`;
+      break;
+    case 'eau':
+      url = `https://uroweb.org/guidelines/search?q=${encodeURIComponent(query)}`;
+      break;
+    case 'nccn-uro':
+      url = `https://www.nccn.org/professionals/physician_gls/default.aspx#site`;
+      break;
+    case 'acg':
+      url = `https://gi.org/guidelines/?search=${encodeURIComponent(query)}`;
+      break;
+    case 'asge':
+      url = `https://www.asge.org/home/for-patients/patient-information/understanding-asge-guidelines`;
+      break;
+    case 'nccn-gi':
+      url = `https://www.nccn.org/professionals/physician_gls/default.aspx#site`;
+      break;
+  }
+  
+  if (url) window.open(url, '_blank');
+}
+
+// 监管数据库链接
+function openRegulatory(type) {
+  const query = document.getElementById('searchInput').value || 'medical device';
+  let url = '';
+  
+  switch(type) {
+    case 'fda':
+      url = `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm?start_search=1&search_term=${encodeURIComponent(query)}`;
+      break;
+    case 'ce':
+      url = `https://ec.europa.eu/growth/tools-databases/nando/index.cfm?fuseaction=search.main`;
+      break;
+    case 'nmpa':
+      url = `https://www.nmpa.gov.cn/datasearch/search-info.html?searchfor=1&searchword=${encodeURIComponent(query)}`;
+      break;
+    case 'clinicaltrials':
+      url = `https://clinicaltrials.gov/search?term=${encodeURIComponent(query)}`;
+      break;
+  }
+  
+  if (url) window.open(url, '_blank');
+}
+
+function quickSearch(type) {
+  const query = document.getElementById('searchInput').value || 'medical research';
+  let url = '';
+  
+  switch(type) {
+    case 'scholar':
+      url = `https://scholar.google.com/scholar?q=${encodeURIComponent(query)}`;
+      break;
+    case 'cochrane':
+      url = `https://www.cochranelibrary.com/search?q=${encodeURIComponent(query)}`;
+      break;
+    case 'embase':
+      url = `https://www.embase.com/search/results?subaction=viewrecord&q=${encodeURIComponent(query)}`;
+      break;
+  }
+  
+  if (url) window.open(url, '_blank');
+}
+
+// 检索功能
+function normalizeRec(item, query) {
+  const title = item.title || item.name || '';
+  const abs = item.abstract || item.summary || '';
+  const year = item.year || item.published || item.issued || '';
+  const source = item.source || '';
+  const url = item.url || item.link || '';
+  const venue = item.venue || item.journal || '';
+  const s = scoreRelevance(query, [title, abs, venue].join(' '));
+  const yearFilter = parseInt(document.getElementById('yearFilter').value) || 2018;
+  const recentBoost = (typeof year==='number' && year>=yearFilter) ? 0.2 : 0;
+  return {...item, score: s+recentBoost, _title: title, _abs: abs, _year: year, _source: source, _url: url, _venue: venue};
+}
+
+async function searchCrossref(q) {
+  const url = `https://api.crossref.org/works?query=${encodeURIComponent(q)}&rows=15&sort=score&order=desc`;
+  const j = await fetchJSON(url);
+  return (j.message.items||[]).map(it=>{
+    const title = (it.title&&it.title[0])||'';
+    const abs = it.abstract? it.abstract.replace(/<[^>]+>/g,'') : '';
+    const year = (it.created&&it.created['date-parts']&&it.created['date-parts'][0]&&it.created['date-parts'][0][0]) || (it.issued&&it.issued['date-parts']&&it.issued['date-parts'][0]&&it.issued['date-parts'][0][0]) || '';
+    const url = it.URL || (it.link&&it.link[0]&&it.link[0].URL) || '';
+    const venue = it['container-title'] && it['container-title'][0] || '';
+    const type = it.type;
+    const doi = it.DOI;
+    return normalizeRec({title, abstract:abs, year, url, venue, type, doi, source:'Crossref'}, q);
+  });
+}
+
+async function searchPubMed(q) {
+  const esearch = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=15&term=${encodeURIComponent(q)}`;
+  const s = await fetchJSON(esearch);
+  const ids = (s.esearchresult&&s.esearchresult.idlist)||[];
+  if(ids.length===0) return [];
+  const esummary = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(',')}`;
+  const sum = await fetchJSON(esummary);
+  const out=[];
+  for(const id of ids){
+    const r = (sum.result&&sum.result[id])||null; if(!r) continue;
+    const title = r.title || '';
+    const year = r.pubdate? parseInt((r.pubdate.match(/\d{4}/)||[''])[0]) : (r.sortpubdate? parseInt((r.sortpubdate.match(/\d{4}/)||[''])[0]) : '');
+    const venue = r.fulljournalname || r.source || '';
+    const url = r.elocationid && r.elocationid.includes('doi') ? `https://doi.org/${r.elocationid.replace(/.*doi\s*/i,'')}` : '';
+    const abstract = r.title; // PubMed摘要需二次抓取，这里用标题近似
+    out.push(normalizeRec({title, abstract, year, venue, url, source:'PubMed', pmid:id}, q));
+  }
+  return out;
+}
+
+function dedupe(data) {
+  const seen = new Set();
+  const out=[];
+  for(const d of data){
+    const key = d.doi || d.pmid || d._title + '|' + d._year;
+    if(seen.has(key)) continue; 
+    seen.add(key); 
+    out.push(d);
+  }
+  return out;
+}
+
+function renderResults(data, query) {
+  document.getElementById('results').innerHTML = data.map(d=>{
+    const chips=[];
+    if(d._year) chips.push(d._year);
+    if(d._venue) chips.push(d._venue);
+    if(d.type) chips.push(d.type);
+    if(d._source) chips.push(d._source);
+    const absShow = d._abs ? d._abs.slice(0, 400)+(d._abs.length>400?'…':'') : '（暂无摘要）';
+    return `<div class="card">
+      <h3>${highlight(query, d._title||'无标题')}</h3>
+      <div class="meta">${chips.map(x=>`<span class="chip">${x}</span>`).join(' ')}</div>
+      <div style="font-size:13px;line-height:1.4;margin:8px 0">${highlight(query, absShow)}</div>
+      <div class="links">
+        ${d._url?`<a href="${d._url}" target="_blank">原文/DOI</a>`:''}
+        ${d.pmid?`<a href="https://pubmed.ncbi.nlm.nih.gov/${d.pmid}/" target="_blank">PubMed</a>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function performSearch() {
+  const query = document.getElementById('searchInput').value.trim();
+  const studyType = document.getElementById('studyTypeFilter').value;
+  const yearFilter = parseInt(document.getElementById('yearFilter').value) || 2018;
+  
+  if(!query) { 
+    document.getElementById('status').innerHTML = '<span style="color:var(--error)">请输入关键词</span>'; 
+    return; 
+  }
+  
+  document.getElementById('status').textContent = '正在检索与分析…';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('recommend').innerHTML = '';
+  document.getElementById('recommendBtn').disabled = true;
+  
+  const finalQuery = studyType ? `${query} ${studyType}` : query;
+  
+  try {
+    const tasks = [];
+    if(document.getElementById('srcCrossref').checked) tasks.push(searchCrossref(finalQuery));
+    if(document.getElementById('srcPubMed').checked) tasks.push(searchPubMed(finalQuery));
+    
+    const all = (await Promise.all(tasks)).flat();
+    const filtered = all.filter(x=>!x._year || x._year >= yearFilter);
+    const ranked = dedupe(filtered).sort((a,b)=> (b.score||0) - (a.score||0));
+    
+    lastData = ranked;
+    renderResults(ranked, query);
+    document.getElementById('status').textContent = `检索完成，返回 ${ranked.length} 条候选结果`;
+    document.getElementById('recommendBtn').disabled = ranked.length===0;
+  } catch(err) {
+    console.error(err);
+    document.getElementById('status').innerHTML = '<span style="color:var(--error)">请求失败：可能是网络或目标站点限制。建议通过右侧快速链接继续检索。</span>';
+  }
+}
+
+// DeepSeek API 配置（使用本地或线上代理，API Key通过环境变量设置）
+// 允许通过 URL 参数覆盖代理源（本地预览时可指向线上函数）
+function getProxyOriginOverride() {
+  try {
+    const u = new URLSearchParams(window.location.search);
+    const o = (u.get('proxy_origin') || '').trim();
+    return o ? o.replace(/\/$/, '') : '';
+  } catch {
+    return '';
+  }
+}
+
+const DEEPSEEK_CONFIG = {
+  baseUrl: (() => {
+    const override = getProxyOriginOverride();
+    const isLocalDev = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port === '5173';
+    if (override) return override; // 例如: https://huachaomed.netlify.app
+    return isLocalDev ? 'http://localhost:3000' : '';
+  })(),
+  model: 'deepseek-chat',
+  useProxy: true // 使用代理，API Key通过环境变量设置
+};
+
+// 获取API Key的优先级：内嵌密钥 > URL参数 > 输入框 > localStorage
+function getApiKey() {
+  // 0. 内嵌密钥（最高优先级）
+  if (DEEPSEEK_CONFIG.apiKey && DEEPSEEK_CONFIG.apiKey.trim()) {
+    return DEEPSEEK_CONFIG.apiKey.trim().replace(/^['"]+|['"]+$/g, '');
+  }
+  
+  // 1. 从URL参数获取
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlApiKey = urlParams.get('api_key');
+  if (urlApiKey && urlApiKey.trim()) {
+    return urlApiKey.trim().replace(/^['"]+|['"]+$/g, '');
+  }
+  
+  // 2. 从输入框获取
+  const apiKeyInput = document.getElementById('deepseekKey');
+  const inputApiKey = apiKeyInput ? apiKeyInput.value.trim() : '';
+  if (inputApiKey) {
+    return inputApiKey.replace(/^['"]+|['"]+$/g, '');
+  }
+  
+  // 3. 从localStorage获取
+  const savedApiKey = localStorage.getItem('DEEPSEEK_API_KEY') || '';
+  return savedApiKey.trim().replace(/^['"]+|['"]+$/g, '');
+}
+
+// 调用DeepSeek API（通过代理，API Key通过环境变量设置）
+async function callDeepSeekAPI(messages) {
+  try {
+    // 使用按环境切换的代理端点：本地 -> http://localhost:3000；线上 -> 站点相对路径
+    const url = `${DEEPSEEK_CONFIG.baseUrl}/api/deepseek`;
+    console.log('正在调用DeepSeek API:', url || '/api/deepseek');
+    
+    const response = await fetch(url || '/api/deepseek', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+        // 不需要Authorization头，代理会自动添加
+      },
+      body: JSON.stringify({
+        model: DEEPSEEK_CONFIG.model,
+        messages: messages,
+        stream: false,
+        temperature: 0.7,
+        max_tokens: 2000
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`DeepSeek API 调用失败: ${response.status} ${errorText}`);
+    }
+
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || '';
+  } catch (error) {
+    console.error('AI服务调用失败:', error);
+    throw new Error(`AI服务调用失败: ${error.message}`);
+  }
+}
+
+// 通过SSE流式消费 DeepSeek 响应（边生成边展示）
+async function callDeepSeekAPIStream(messages, onDelta) {
+  // 使用按环境切换的代理端点：本地 -> http://localhost:3000；线上 -> 站点相对路径
+  const url = `${DEEPSEEK_CONFIG.baseUrl}/api/deepseek` || '/api/deepseek';
+  const apiKey = getApiKey();
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { 'Authorization': `Bearer ${apiKey}`, 'x-deepseek-api-key': apiKey } : {})
+    },
+    body: JSON.stringify({
+      model: DEEPSEEK_CONFIG.model,
+      messages,
+      stream: true,
+      temperature: 0.7,
+      max_tokens: 800
+    })
+  });
+
+  if (!resp.ok) {
+    const errorText = await resp.text();
+    throw new Error(`DeepSeek API 调用失败: ${resp.status} ${errorText}`);
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let fullText = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    // SSE 事件以 \n\n 分隔，每行通常以 'data: ' 开头
+    const parts = buffer.split('\n\n');
+    // 保留最后一个未完成片段在缓冲区
+    buffer = parts.pop();
+
+    for (const part of parts) {
+      const lines = part.split('\n');
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const data = line.replace(/^data:\s*/, '');
+        if (data === '[DONE]') {
+          // 流式完成
+          return fullText;
+        }
+        try {
+          const json = JSON.parse(data);
+          // 兼容 OpenAI/DeepSeek 风格：choices[0].delta.content 或 message.content 或 text
+          const choice = (json.choices && json.choices[0]) || {};
+          const piece = (choice.delta && choice.delta.content) || (choice.message && choice.message.content) || choice.text || '';
+          if (piece) {
+            fullText += piece;
+            if (typeof onDelta === 'function') onDelta(piece, fullText);
+          }
+        } catch (e) {
+          // 非 JSON 行忽略
+        }
+      }
+    }
+  }
+
+  return fullText;
+}
+
+// 联网搜索最新医学信息
+async function searchLatestMedicalInfo(query) {
+  try {
+    // 使用多个医学数据源进行搜索
+    const searches = [
+      searchPubMed(`${query} 2023 2024`), // 最新文献
+      searchCrossref(`${query} treatment guidelines`), // 治疗指南
+      searchPubMed(`${query} systematic review meta-analysis`) // 系统评价
+    ];
+    
+    const results = await Promise.all(searches);
+    const allResults = results.flat();
+    
+    // 按相关性和时间排序
+    return dedupe(allResults)
+      .sort((a, b) => {
+        const yearA = a._year || 0;
+        const yearB = b._year || 0;
+        const scoreA = a.score || 0;
+        const scoreB = b.score || 0;
+        return (yearB - yearA) * 0.3 + (scoreB - scoreA) * 0.7;
+      })
+      .slice(0, 10);
+  } catch (error) {
+    console.error('联网搜索失败:', error);
+    return [];
+  }
+}
+
+// 生成AI增强的治疗建议
+async function generateRecommendations() {
+  const query = document.getElementById('searchInput').value.trim(); 
+  if(!query) return;
+  
+  // 显示加载状态
+  document.getElementById('recommend').innerHTML = `
+    <div class="panel">
+      <h3 style="margin:0 0 8px 0">🤖 AI正在分析中...</h3>
+      <div style="color:var(--muted);font-size:13px">正在联网搜索最新医学文献并进行深度分析，请稍候...</div>
+      <div id="aiOutput" style="margin-top:12px;background:#0b1220;border:1px solid #1f2937;border-radius:8px;padding:12px;white-space:pre-wrap;font-size:13px;line-height:1.6"></div>
+    </div>
+  `;
+  
+  try {
+    // 1. 联网搜索最新相关文献
+    const latestResults = await searchLatestMedicalInfo(query);
+    
+    // 2. 合并现有检索结果和最新搜索结果
+    const allData = [...(lastData || []), ...latestResults];
+    const uniqueData = dedupe(allData).slice(0, 15);
+    
+    // 3. 准备AI分析的上下文
+    const literatureContext = uniqueData.map(d => ({
+      title: d._title,
+      year: d._year,
+      venue: d._venue,
+      abstract: d._abs || d._title,
+      source: d._source
+    }));
+    
+    // 4. 构建AI提示词
+    const aiPrompt = `
+作为一名资深的临床医生和循证医学专家，请基于以下医学文献检索结果，为"${query}"提供专业的治疗建议和临床指导。
+
+检索到的相关文献：
+${literatureContext.map((lit, idx) => 
+  `${idx + 1}. ${lit.title} (${lit.year}, ${lit.venue})\n   摘要: ${lit.abstract.slice(0, 200)}...`
+).join('\n\n')}
+
+请提供：
+1. 基于循证医学的治疗推荐（分级别A/B/C）
+2. 最新临床指南要点
+3. 药物治疗方案（如适用）
+4. 手术/介入治疗选择（如适用）
+5. 预后评估和随访建议
+6. 需要注意的禁忌症和风险
+7. 个体化治疗考虑因素
+
+请确保建议基于最新证据，并注明证据等级。回答应专业、准确、实用。
+`;
+
+    // 5. 调用DeepSeek API进行分析（流式输出）
+    const aiOutputEl = document.getElementById('aiOutput');
+    const aiAnalysis = await callDeepSeekAPIStream([
+      {
+        role: 'system',
+        content: '你是一名经验丰富的临床医生和循证医学专家，擅长分析医学文献并提供基于证据的临床建议。'
+      },
+      {
+        role: 'user',
+        content: aiPrompt
+      }
+    ], (piece, full) => {
+      if (aiOutputEl) aiOutputEl.textContent = full;
+    });
+    
+    // 6. 渲染AI分析结果
+    const literatureItems = uniqueData.slice(0, 8).map(d => {
+      const s = highlight(query, d._title);
+      const src = d._source || '';
+      return `<div class="item">
+        <div class="meta" style="margin-bottom:4px">${d._year||''} · ${d._venue||''} · ${src}</div>
+        <div style="font-size:13px">${s}</div>
+        ${d._url?`<div class="links" style="margin-top:6px"><a target="_blank" href="${d._url}">原文链接</a></div>`:''}
+      </div>`;
+    }).join('');
+    
+    // 将参考文献与免责声明追加到结果面板
+    const panelHtml = `
+      <div style="color:var(--error);font-size:11px;margin:12px 0">
+        ⚠️ 以上内容仅供医学专业人士参考，不构成具体医疗建议。临床决策应结合患者具体情况和医生专业判断。
+      </div>
+      <h4 style="margin:12px 0 8px 0;font-size:14px;color:var(--accent)">📚 参考文献</h4>
+      ${literatureItems}
+    `;
+    document.getElementById('recommend').querySelector('.panel').insertAdjacentHTML('beforeend', panelHtml);
+    
+  } catch (error) {
+    console.error('AI分析失败:', error);
+    
+    // 如果AI调用失败，回退到原有的简单建议
+    const fallbackRecommendations = generateFallbackRecommendations();
+    document.getElementById('recommend').innerHTML = `
+      <div class="panel">
+        <h3 style="margin:0 0 8px 0">💡 基础建议（AI服务暂不可用）</h3>
+        <div style="color:var(--error);font-size:12px;margin-bottom:8px">
+          AI分析服务暂时不可用: ${error.message}
+        </div>
+        ${fallbackRecommendations}
+      </div>
+    `;
+  }
+}
+
+// 备用建议生成（当AI服务不可用时）
+function generateFallbackRecommendations() {
+  const query = document.getElementById('searchInput').value.trim();
+  const top = (lastData || []).slice(0, 8);
+  
+  const guidelineSignal = top.some(d=>/(guideline|consensus|recommendation|实践指南|共识)/i.test(d._title+d._venue));
+  const rctSignal = top.some(d=>/(randomized|RCT|随机对照)/i.test(d._title));
+  const metaSignal = top.some(d=>/(meta-analysis|系统评价|荟萃)/i.test(d._title));
+  const deviceSignal = top.some(d=>/(device|器械|设备|机器人|激光|内镜)/i.test(d._title));
+
+  const bullets = [];
+  if(guidelineSignal) bullets.push('🔸 优先参考指南/共识类文献，结合本地可及性执行');
+  if(rctSignal) bullets.push('🔸 关注随机对照试验（RCT）结论作为循证依据');
+  if(metaSignal) bullets.push('🔸 如有系统评价/Meta分析，综合质量与异质性判断');
+  if(deviceSignal) bullets.push('🔸 医疗器械相关研究需关注安全性、有效性及监管状态');
+  bullets.push('🔸 结合患者具体情况（年龄、并发症、肝肾功能）个体化调整');
+
+  return `
+    <div style="margin:6px 0 12px 0;font-size:13px;line-height:1.5">
+      ${bullets.map(b=>`<div>${b}</div>`).join('')}
+    </div>
+    <div style="color:var(--muted);font-size:11px">
+      建议同步核查：AUA/ACG/NCCN 相关页面，以及FDA/NMPA器械数据库的最新声明。
+    </div>
+  `;
+}
+
+// 事件监听
+document.getElementById('searchInput').addEventListener('keydown', (e)=>{ 
+  if(e.key==='Enter') performSearch(); 
+});
+
+// 更新API Key状态显示
+function updateApiKeyStatus() {
+  const statusEl = document.getElementById('apiKeyStatus');
+  if (!statusEl) return;
+  
+  // 优先：代理模式提示并退出
+  if (DEEPSEEK_CONFIG.useProxy) {
+    statusEl.innerHTML = '✓ 使用本地/线上代理，API Key通过环境变量设置';
+    statusEl.style.background = '#0f5132';
+    statusEl.style.color = '#d1e7dd';
+    return;
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlApiKey = urlParams.get('api_key');
+  const inputEl = document.getElementById('deepseekKey');
+  const savedKey = localStorage.getItem('DEEPSEEK_API_KEY') || '';
+  
+  // 优先显示内嵌密钥状态
+  if (DEEPSEEK_CONFIG.apiKey && DEEPSEEK_CONFIG.apiKey.trim()) {
+    statusEl.innerHTML = '✓ 正在使用内嵌API Key（前端配置）';
+    statusEl.style.background = '#0f5132';
+    statusEl.style.color = '#d1e7dd';
+    if (inputEl) inputEl.value = DEEPSEEK_CONFIG.apiKey.substring(0, 8) + '...';
+  } else if (urlApiKey && urlApiKey.trim()) {
+    statusEl.innerHTML = '✓ 已从URL参数获取API Key';
+    statusEl.style.background = '#0f5132';
+    statusEl.style.color = '#d1e7dd';
+    if (inputEl) inputEl.value = urlApiKey.substring(0, 8) + '...';
+  } else if (savedKey) {
+    statusEl.innerHTML = '✓ 已从本地存储获取API Key';
+    statusEl.style.background = '#084298';
+    statusEl.style.color = '#cff4fc';
+    if (inputEl) inputEl.value = savedKey;
+  } else {
+    statusEl.innerHTML = '⚠ 未配置API Key';
+    statusEl.style.background = '#842029';
+    statusEl.style.color = '#f8d7da';
+  }
+}
+
+// 预填与保存 DeepSeek API Key
+document.addEventListener('DOMContentLoaded', () => {
+  updateApiKeyStatus();
+  
+  const btn = document.getElementById('saveKeyBtn');
+  if (btn) btn.addEventListener('click', () => {
+    const v = (document.getElementById('deepseekKey').value || '').trim();
+    if (!v) { alert('请输入API Key'); return; }
+    localStorage.setItem('DEEPSEEK_API_KEY', v);
+    alert('API Key已保存（仅本机浏览器）');
+    updateApiKeyStatus();
+  });
+});
+</script>
+</body>
+</html>
